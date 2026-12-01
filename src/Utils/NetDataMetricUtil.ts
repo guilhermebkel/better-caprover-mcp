@@ -13,6 +13,7 @@ import type {
 const PERCENT = 100;
 const ROUNDING_FACTOR = 100;
 const MILLISECONDS_PER_SECOND = 1000;
+const TOLERANCE_DIVISOR = 2;
 const ALL_METRICS: readonly NetDataMetricName[] = ["cpu", "ram", "load", "disk", "network"];
 const POINT_FIELDS: readonly MetricPointField[] = [
   "cpuPercent",
@@ -64,21 +65,39 @@ export class NetDataMetricUtil {
       networkInKilobitsPerSec: { series: network, values: NetDataMetricUtil.readMagnitudes(network, "received") },
       networkOutKilobitsPerSec: { series: network, values: NetDataMetricUtil.readMagnitudes(network, "sent") },
     };
-    const timeToPoint = new Map<number, Partial<Record<MetricPointField, number>>>();
-    POINT_FIELDS.forEach((field) => {
-      const { series: fieldSeries, values } = fieldToReading[field];
-      values.forEach((value, index) => {
-        const time = fieldSeries?.timestampsSec[index];
-        if (time !== undefined) {
-          const point = timeToPoint.get(time) ?? {};
-          point[field] = NetDataMetricUtil.round(value);
-          timeToPoint.set(time, point);
+    const gridTimes = NetDataMetricUtil.readGridTimes([cpu, ram, io, network, load]);
+    const tolerance = NetDataMetricUtil.computeTolerance(gridTimes);
+    return gridTimes.map((time) => {
+      const fieldToValue: Partial<Record<MetricPointField, number>> = {};
+      POINT_FIELDS.forEach((field) => {
+        const value = NetDataMetricUtil.findNearest(fieldToReading[field], time, tolerance);
+        if (value !== undefined) {
+          fieldToValue[field] = NetDataMetricUtil.round(value);
         }
       });
+      return { at: new Date(time * MILLISECONDS_PER_SECOND).toISOString(), ...fieldToValue };
     });
-    return [...timeToPoint.entries()]
-      .toSorted(([firstTime], [secondTime]) => firstTime - secondTime)
-      .map(([time, point]) => ({ at: new Date(time * MILLISECONDS_PER_SECOND).toISOString(), ...point }));
+  }
+
+  private static readGridTimes(candidates: (CaproverNetDataSeries | undefined)[]): number[] {
+    // Why: on a long window NetData gives each chart its own bucket times (the CPU every 53 minutes, the memory every 51),
+    // so joining the charts by exact time would split one slice into several points. The first chart with data is the grid.
+    const grid = candidates.find((candidate) => candidate !== undefined && candidate.timestampsSec.length > 0);
+    return grid === undefined ? [] : grid.timestampsSec.toSorted((first, second) => first - second);
+  }
+
+  private static computeTolerance(times: number[]): number {
+    const gaps = times.slice(1).map((time, index) => time - (times[index] ?? time));
+    return gaps.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...gaps) / TOLERANCE_DIVISOR;
+  }
+
+  private static findNearest(reading: MetricReading, time: number, tolerance: number): number | undefined {
+    const candidates = reading.values.map((value, index) => ({
+      value,
+      distance: Math.abs((reading.series?.timestampsSec[index] ?? Number.POSITIVE_INFINITY) - time),
+    }));
+    const nearest = candidates.toSorted((first, second) => first.distance - second.distance)[0];
+    return nearest !== undefined && nearest.distance <= tolerance ? nearest.value : undefined;
   }
 
   private static listMissing(series: NetDataMetricSeries): string[] {

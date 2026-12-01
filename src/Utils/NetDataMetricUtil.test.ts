@@ -7,6 +7,8 @@ const buildSeries = (
   timestampsSec: number[] = [],
 ): CaproverNetDataSeries => ({ dimensionToValues, timestampsSec });
 
+const AT_100_SECONDS = "1970-01-01T00:01:40.000Z";
+
 describe("NetDataMetricUtil.buildMetrics()", () => {
   it("adds the dimensions of the CPU chart per bucket, then averages them and takes the highest bucket", () => {
     const metrics = NetDataMetricUtil.buildMetrics(5, { cpu: buildSeries({ user: [1, 2], system: [3, 4] }) }, false);
@@ -108,5 +110,52 @@ describe("NetDataMetricUtil.buildMetrics()", () => {
 
     expect(metrics.series).toStrictEqual([]);
     expect(metrics.missingMetrics).toStrictEqual(["cpu", "ram", "load", "disk", "network"]);
+  });
+
+  it("keeps one point per bucket of the first chart when the charts have different bucket times, as on a long window", () => {
+    const metrics = NetDataMetricUtil.buildMetrics(10_080, {
+      cpu: buildSeries({ user: [3, 2, 1] }, [3200, 1600, 0]),
+      ram: buildSeries({ used: [30, 20, 10], free: [70, 80, 90] }, [3100, 1500, 0]),
+      load: buildSeries({ load1: [0.3, 0.2] }, [3000, 1000]),
+    }, true);
+
+    expect(metrics.series).toStrictEqual([
+      { at: "1970-01-01T00:00:00.000Z", cpuPercent: 1, ramUsedPercent: 10 },
+      { at: "1970-01-01T00:26:40.000Z", cpuPercent: 2, ramUsedPercent: 20, loadAverage1m: 0.2 },
+      { at: "1970-01-01T00:53:20.000Z", cpuPercent: 3, ramUsedPercent: 30, loadAverage1m: 0.3 },
+    ]);
+  });
+
+  it("leaves a value out when no bucket of that chart is within half a bucket of the point", () => {
+    const metrics = NetDataMetricUtil.buildMetrics(5, {
+      cpu: buildSeries({ user: [2, 1] }, [200, 100]),
+      network: buildSeries({ received: [9], sent: [-9] }, [300]),
+    }, true);
+
+    expect(metrics.series).toStrictEqual([
+      { at: AT_100_SECONDS, cpuPercent: 1 },
+      { at: "1970-01-01T00:03:20.000Z", cpuPercent: 2 },
+    ]);
+  });
+
+  it("uses the next chart as the time grid when the CPU chart has no point", () => {
+    const metrics = NetDataMetricUtil.buildMetrics(5, {
+      cpu: buildSeries({ user: [] }),
+      ram: buildSeries({ used: [10], free: [90] }, [100]),
+    }, true);
+
+    expect(metrics.series).toStrictEqual([{ at: AT_100_SECONDS, ramUsedPercent: 10 }]);
+  });
+
+  it("takes the bucket of another chart that is within half a bucket, even when the times differ", () => {
+    const metrics = NetDataMetricUtil.buildMetrics(5, {
+      cpu: buildSeries({ user: [2, 1] }, [200, 100]),
+      network: buildSeries({ received: [9], sent: [-8] }, [160]),
+    }, true);
+
+    expect(metrics.series).toStrictEqual([
+      { at: AT_100_SECONDS, cpuPercent: 1 },
+      { at: "1970-01-01T00:03:20.000Z", cpuPercent: 2, networkInKilobitsPerSec: 9, networkOutKilobitsPerSec: 8 },
+    ]);
   });
 });

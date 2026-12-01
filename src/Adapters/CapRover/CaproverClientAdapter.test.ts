@@ -1232,13 +1232,12 @@ describe("CaproverClientAdapter.getServerMetrics()", () => {
     ]);
   });
 
-  it("returns the series with the time of each point, oldest first, worked out from the recorded series", async () => {
+  it("returns the series on the time grid of the CPU chart, oldest first, worked out from the recorded series", async () => {
     const { client } = await start();
 
     const metrics = await client.getServerMetrics({ range: { minutes: 5 }, points: 6 });
 
     expect(metrics.series).toStrictEqual([
-      { at: "2026-12-01T17:19:20.000Z", loadAverage1m: 0 },
       {
         at: "2026-12-01T17:19:30.000Z",
         cpuPercent: 0.9,

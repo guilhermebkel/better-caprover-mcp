@@ -105,7 +105,7 @@ export const GetServerMetricsInputSchema: z.ZodType<GetServerMetricsInput> = z.s
     "End of a fixed range, in ISO 8601, for example `2026-12-01T15:00:00Z`. Goes with `from`. The range is at most 7 days.",
   ),
   points: z.number().int().min(MIN_METRICS_POINTS).max(MAX_METRICS_POINTS).optional().describe(
-    `How many points \`series\` holds, from ${MIN_METRICS_POINTS} to ${MAX_METRICS_POINTS}, evenly spaced over the window, `
-    + "oldest first, each with its time. Default: no series, only the summary.",
+    `How many points \`series\` holds at most, from ${MIN_METRICS_POINTS} to ${MAX_METRICS_POINTS}, spread over the window, `
+    + "oldest first, each with its time; NetData may give one fewer on a long window. Default: no series, only the summary.",
   ),
 }).superRefine(addMetricsRangeIssues);
