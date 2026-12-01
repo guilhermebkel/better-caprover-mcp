@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   buildChangeOutputSchema,
   buildListOutputSchema,
@@ -31,3 +32,22 @@ export const SetGoAccessOutputSchema = buildChangeOutputSchema({
 });
 
 export const ListGoAccessReportsOutputSchema = buildListOutputSchema("reports");
+
+export const ListNetDataAlertsOutputSchema = buildListOutputSchema("alerts");
+
+export const GetServerMetricsOutputSchema = buildReadOutputSchema({
+  windowMinutes: CountOutputSchema,
+  cpuAveragePercent: z.optional(CountOutputSchema),
+  cpuPeakPercent: z.optional(CountOutputSchema),
+  ramUsedAveragePercent: z.optional(CountOutputSchema),
+  ramUsedPeakPercent: z.optional(CountOutputSchema),
+  ramTotalMib: z.optional(CountOutputSchema),
+  loadAverage1m: z.optional(CountOutputSchema),
+  loadAverage5m: z.optional(CountOutputSchema),
+  loadAverage15m: z.optional(CountOutputSchema),
+  diskReadKibPerSec: z.optional(CountOutputSchema),
+  diskWriteKibPerSec: z.optional(CountOutputSchema),
+  networkInKilobitsPerSec: z.optional(CountOutputSchema),
+  networkOutKilobitsPerSec: z.optional(CountOutputSchema),
+  missingMetrics: TextListOutputSchema,
+});

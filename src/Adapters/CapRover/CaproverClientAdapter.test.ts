@@ -7,6 +7,13 @@ import goAccess from "@/Testing/fixtures/goAccess.json" with { type: "json" };
 import goAccessReports from "@/Testing/fixtures/goAccessReports.json" with { type: "json" };
 import loadBalancer from "@/Testing/fixtures/loadBalancer.json" with { type: "json" };
 import netData from "@/Testing/fixtures/netData.json" with { type: "json" };
+import netDataAlerts from "@/Testing/fixtures/recordedNetDataAlerts.json" with { type: "json" };
+import netDataAlertsAll from "@/Testing/fixtures/recordedNetDataAlertsAll.json" with { type: "json" };
+import netDataCpu from "@/Testing/fixtures/recordedNetDataCpu.json" with { type: "json" };
+import netDataIo from "@/Testing/fixtures/recordedNetDataIo.json" with { type: "json" };
+import netDataLoad from "@/Testing/fixtures/recordedNetDataLoad.json" with { type: "json" };
+import netDataRam from "@/Testing/fixtures/recordedNetDataRam.json" with { type: "json" };
+import netDataIp from "@/Testing/fixtures/netDataIp.json" with { type: "json" };
 import nginxConfig from "@/Testing/fixtures/nginxConfig.json" with { type: "json" };
 import nodes from "@/Testing/fixtures/nodes.json" with { type: "json" };
 import oneClickJob from "@/Testing/fixtures/oneClickJob.json" with { type: "json" };
@@ -46,6 +53,7 @@ import { EnvUtil } from "@/Utils/EnvUtil.ts";
 
 const FAKE_PASSWORD = "fake-password-9876";
 const API = "/api/v2";
+const NET_DATA = "/net-data-monitor/api/v1";
 const CUSTOM_DOMAIN = "www.example.org";
 const VOLUME_NAME = "web-data";
 const IMAGE_NAME = "nginx:1.27";
@@ -119,6 +127,13 @@ const buildRoutes = (): Map<string, string> => new Map([
   [`GET ${API}/user/system/diskcleanup`, reply(diskCleanup)],
   [`GET ${API}/user/system/nginxconfig`, reply(nginxConfig)],
   [`GET ${API}/user/system/netdata`, reply(netData)],
+  [`GET ${NET_DATA}/alarms`, reply(netDataAlerts)],
+  [`GET ${NET_DATA}/alarms?all`, reply(netDataAlertsAll)],
+  [`GET ${NET_DATA}/data#system.cpu`, reply(netDataCpu)],
+  [`GET ${NET_DATA}/data#system.ram`, reply(netDataRam)],
+  [`GET ${NET_DATA}/data#system.load`, reply(netDataLoad)],
+  [`GET ${NET_DATA}/data#system.io`, reply(netDataIo)],
+  [`GET ${NET_DATA}/data#system.ip`, reply(netDataIp)],
   [`GET ${API}/user/system/goaccess`, reply(goAccess)],
   [`GET ${API}/user/system/goaccess/web/files`, reply(goAccessReports)],
   [`GET ${API}/user/registries`, reply(registries)],
@@ -142,11 +157,14 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-const start = async (routes: Map<string, string> = buildRoutes()): Promise<{
+const start = async (
+  routes: Map<string, string> = buildRoutes(),
+  options: ConstructorParameters<typeof MockCaproverServer>[1] = {},
+): Promise<{
   client: CaproverClientAdapter;
   mock: MockCaproverServer;
 }> => {
-  const mock = new MockCaproverServer(routes);
+  const mock = new MockCaproverServer(routes, options);
   server = mock;
   const url = await mock.start();
   return { client: new CaproverClientAdapter({ url, password: FAKE_PASSWORD }), mock };
@@ -1081,5 +1099,155 @@ describe("CaproverClientAdapter.deleteTheme()", () => {
     await client.deleteTheme("night");
 
     expect(mock.requests.at(-1)?.body).toStrictEqual({ themeName: "night" });
+  });
+});
+
+describe("CaproverClientAdapter.listNetDataAlerts()", () => {
+  it("maps the raised alert with its value and the time of its last change", async () => {
+    const { client } = await start();
+
+    expect(await client.listNetDataAlerts("raised")).toStrictEqual([{
+      alertName: "system_clock_sync_state",
+      chartName: "system.clock_sync_state",
+      status: "warning",
+      description: "when set to 0, the system kernel believes the system clock is not properly synchronized to a reliable server",
+      units: "synchronization state",
+      value: 0,
+      changedAt: "2026-12-01T17:19:32.000Z",
+    }]);
+  });
+
+  it("returns the clear alerts too, and reads a status it does not know as unknown", async () => {
+    const { client } = await start();
+
+    const alerts = await client.listNetDataAlerts("all");
+
+    expect(alerts.map((alert) => [alert.alertName, alert.status])).toStrictEqual([
+      ["semaphores_used", "clear"],
+      ["used_ram_to_ignore", "unknown"],
+      ["oom_kill", "unknown"],
+      ["system_clock_sync_state", "warning"],
+    ]);
+  });
+
+  it("leaves the value out when NetData has none yet", async () => {
+    const { client } = await start();
+
+    const alerts = await client.listNetDataAlerts("all");
+
+    expect(alerts.find((alert) => alert.alertName === "oom_kill")).toStrictEqual({
+      alertName: "oom_kill",
+      chartName: "mem.oom_kill",
+      status: "unknown",
+      description: "number of out of memory kills in the last 30 minutes",
+      units: "kills",
+      changedAt: "2026-12-01T17:19:13.000Z",
+    });
+  });
+
+  it("logs in once and reads NetData with the cookie, not the session token", async () => {
+    const { client, mock } = await start();
+
+    await client.listNetDataAlerts("raised");
+    await client.listNetDataAlerts("all");
+
+    const netDataRequests = mock.requests.filter((request) => request.path.startsWith("/net-data-monitor/"));
+    expect(netDataRequests.map((request) => [request.cookie, request.token])).toStrictEqual([
+      [MockCaproverServer.COOKIE, undefined],
+      [MockCaproverServer.COOKIE, undefined],
+    ]);
+    expect(mock.requests.filter((request) => request.path === `${API}/login`)).toHaveLength(2);
+  });
+
+  it("asks for a new cookie once when CapRover rejects the first one", async () => {
+    const { client, mock } = await start(buildRoutes(), { rejectNetDataRequests: 1 });
+
+    const alerts = await client.listNetDataAlerts("raised");
+
+    expect(alerts).toHaveLength(1);
+    expect(mock.requests.filter((request) => request.path.startsWith("/net-data-monitor/"))).toHaveLength(2);
+  });
+
+  it("fails with a message when CapRover rejects the cookie twice", async () => {
+    const { client } = await start(buildRoutes(), { rejectNetDataRequests: 2 });
+
+    await expect(client.listNetDataAlerts("raised")).rejects.toThrow("CapRover rejected the session cookie for NetData twice");
+  });
+
+  it("names set_net_data when NetData is off", async () => {
+    const routes = buildRoutes();
+    routes.set(`GET ${NET_DATA}/alarms`, "Something went wrong... err:\n NetData is not running! Are you sure you have started it?");
+    const { client } = await start(routes, { routeToStatus: new Map([[`GET ${NET_DATA}/alarms`, 500]]) });
+
+    await expect(client.listNetDataAlerts("raised")).rejects.toThrow("NetData is off on this CapRover. Turn it on with `set_net_data`");
+  });
+
+  it("keeps the password and the cookie out of the error text of another failure", async () => {
+    const routes = buildRoutes();
+    routes.set(`GET ${NET_DATA}/alarms`, `boom ${FAKE_PASSWORD} ${MockCaproverServer.COOKIE}`);
+    const { client } = await start(routes, { routeToStatus: new Map([[`GET ${NET_DATA}/alarms`, 502]]) });
+
+    const failure = await client.listNetDataAlerts("raised").catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(CaproverRequestError);
+    expect((failure as Error).message).toBe("NetData answered HTTP 502: boom [REDACTED] [REDACTED]");
+  });
+});
+
+describe("CaproverClientAdapter.getServerMetrics()", () => {
+  it("summarizes every chart over the window, worked out from the recorded series", async () => {
+    const { client } = await start();
+
+    expect(await client.getServerMetrics(5)).toStrictEqual({
+      windowMinutes: 5,
+      cpuAveragePercent: 0.56,
+      cpuPeakPercent: 0.9,
+      ramUsedAveragePercent: 3.04,
+      ramUsedPeakPercent: 3.09,
+      ramTotalMib: 16087.12,
+      loadAverage1m: 0,
+      loadAverage5m: 0,
+      loadAverage15m: 0,
+      diskReadKibPerSec: 3.44,
+      diskWriteKibPerSec: 97.04,
+      networkInKilobitsPerSec: 250,
+      networkOutKilobitsPerSec: 100,
+      missingMetrics: [],
+    });
+  });
+
+  it("asks NetData for the window in seconds with six averaged points per chart", async () => {
+    const { client, mock } = await start();
+
+    await client.getServerMetrics(10);
+
+    const queries = mock.requests.filter((request) => request.path === `${NET_DATA}/data`).map((request) => request.query);
+    expect(queries.toSorted()).toStrictEqual([
+      "chart=system.cpu&after=-600&points=6&group=average",
+      "chart=system.io&after=-600&points=6&group=average",
+      "chart=system.ip&after=-600&points=6&group=average",
+      "chart=system.load&after=-600&points=6&group=average",
+      "chart=system.ram&after=-600&points=6&group=average",
+    ]);
+  });
+
+  it("leaves a number out and names it when NetData has no chart for it", async () => {
+    const routes = buildRoutes();
+    routes.delete(`GET ${NET_DATA}/data#system.ip`);
+    const { client } = await start(routes);
+
+    const metrics = await client.getServerMetrics(5);
+
+    expect(metrics.missingMetrics).toStrictEqual(["network"]);
+    expect(metrics.networkInKilobitsPerSec).toBeUndefined();
+    expect(metrics.cpuAveragePercent).toBe(0.56);
+  });
+
+  it("names set_net_data when NetData is off", async () => {
+    const routes = buildRoutes();
+    routes.set(`GET ${NET_DATA}/data#system.cpu`, "NetData is not running! Are you sure you have started it?");
+    const { client } = await start(routes, { routeToStatus: new Map([[`GET ${NET_DATA}/data#system.cpu`, 500]]) });
+
+    await expect(client.getServerMetrics(5)).rejects.toThrow("Turn it on with `set_net_data`");
   });
 });

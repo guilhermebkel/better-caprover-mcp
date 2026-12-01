@@ -39,12 +39,14 @@ import { GetNetDataOperation } from "@/Operations/GetNetDataOperation.ts";
 import { GetNginxConfigOperation } from "@/Operations/GetNginxConfigOperation.ts";
 import { GetOneClickAppOperation } from "@/Operations/GetOneClickAppOperation.ts";
 import { GetOneClickDeployProgressOperation } from "@/Operations/GetOneClickDeployProgressOperation.ts";
+import { GetServerMetricsOperation } from "@/Operations/GetServerMetricsOperation.ts";
 import { GetOverviewOperation } from "@/Operations/GetOverviewOperation.ts";
 import { GetProStateOperation } from "@/Operations/GetProStateOperation.ts";
 import { GetTwoFactorStatusOperation } from "@/Operations/GetTwoFactorStatusOperation.ts";
 import { ListAppsOperation } from "@/Operations/ListAppsOperation.ts";
 import { ListAppsRuntimeOperation } from "@/Operations/ListAppsRuntimeOperation.ts";
 import { ListGoAccessReportsOperation } from "@/Operations/ListGoAccessReportsOperation.ts";
+import { ListNetDataAlertsOperation } from "@/Operations/ListNetDataAlertsOperation.ts";
 import { ListNodesOperation } from "@/Operations/ListNodesOperation.ts";
 import { ListOneClickAppsOperation } from "@/Operations/ListOneClickAppsOperation.ts";
 import { ListOneClickReposOperation } from "@/Operations/ListOneClickReposOperation.ts";
@@ -146,6 +148,8 @@ export class OperationManifestSurface {
       runner.buildTool(UpdateCaproverOperation.NAME, new UpdateCaproverOperation(client), "maintenance"),
       runner.buildTool(GetNetDataOperation.NAME, new GetNetDataOperation(client), "monitoring"),
       runner.buildTool(SetNetDataOperation.NAME, new SetNetDataOperation(client), "monitoring"),
+      runner.buildTool(ListNetDataAlertsOperation.NAME, new ListNetDataAlertsOperation(client), "monitoring"),
+      runner.buildTool(GetServerMetricsOperation.NAME, new GetServerMetricsOperation(client), "monitoring"),
       runner.buildTool(GetGoAccessOperation.NAME, new GetGoAccessOperation(client), "monitoring"),
       runner.buildTool(SetGoAccessOperation.NAME, new SetGoAccessOperation(client), "monitoring"),
       runner.buildTool(ListGoAccessReportsOperation.NAME, new ListGoAccessReportsOperation(client, resolver), "monitoring"),

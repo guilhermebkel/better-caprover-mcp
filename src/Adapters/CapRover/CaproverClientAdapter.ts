@@ -2,6 +2,7 @@ import type { CaproverApiClass } from "@/Protocols/CaproverAdapterProtocol.ts";
 import CapRoverApi, { SimpleAuthenticationProvider } from "caprover-api";
 import type { z } from "zod";
 import { CaproverConfigError } from "@/Errors/CaproverConfigError.ts";
+import { CaproverNetDataAdapter } from "@/Adapters/CapRover/CaproverNetDataAdapter.ts";
 import { CaproverRequestError } from "@/Errors/CaproverRequestError.ts";
 import type {
   CaproverAppList,
@@ -15,6 +16,9 @@ import type {
   CaproverGoAccessReport,
   CaproverLoadBalancer,
   CaproverNetData,
+  CaproverNetDataAlert,
+  CaproverNetDataAlertState,
+  CaproverNetDataSeries,
   CaproverNginxConfig,
   CaproverNode,
   CaproverNodeDisks,
@@ -25,6 +29,7 @@ import type {
   CaproverProject,
   CaproverProState,
   CaproverRegistryList,
+  CaproverServerMetrics,
   CaproverSystemInfo,
   CaproverTheme,
   CaproverUnusedImage,
@@ -51,7 +56,9 @@ import {
   GoAccessReportsResponseSchema,
   GoAccessResponseSchema,
   LoadBalancerResponseSchema,
+  NetDataAlertsResponseSchema,
   NetDataResponseSchema,
+  NetDataSeriesResponseSchema,
   NginxConfigResponseSchema,
   NodesResponseSchema,
   OneClickAppsResponseSchema,
@@ -71,12 +78,24 @@ import {
   UnusedImagesResponseSchema,
 } from "@/Schemas/CaproverResponseSchema.ts";
 import { DockerLogUtil } from "@/Utils/DockerLogUtil.ts";
+import { NetDataMetricUtil } from "@/Utils/NetDataMetricUtil.ts";
 import { RedactUtil } from "@/Utils/RedactUtil.ts";
 
 const IMAGE_DEFINITION_SCHEMA_VERSION = 2;
 const MAX_HTTP_ERROR_LENGTH = 300;
 const HTTP_NOT_FOUND = 404;
 const HTTP_ERROR_PREFIX = /^HTTP (\d{3}):/;
+
+const NET_DATA_ALERTS_PATH = "/net-data-monitor/api/v1/alarms";
+const NET_DATA_DATA_PATH = "/net-data-monitor/api/v1/data";
+const NET_DATA_POINTS = 6;
+const SECONDS_PER_MINUTE = 60;
+const STATE_TO_ALERTS_QUERY: Record<CaproverNetDataAlertState, string> = { raised: "", all: "?all" };
+const CPU_CHART = "system.cpu";
+const RAM_CHART = "system.ram";
+const LOAD_CHART = "system.load";
+const IO_CHART = "system.io";
+const NETWORK_CHART = "system.ip";
 
 const STATUS_WRONG_PASSWORD = 1105;
 const STATUS_PASSWORD_BACK_OFF = 1113;
@@ -92,6 +111,8 @@ const isApiClass = (candidate: unknown): candidate is CaproverApiClass => typeof
 
 export class CaproverClientAdapter implements CaproverClientPort {
   private apiPromise: Promise<CapRoverApi> | undefined;
+
+  private netDataSession: CaproverNetDataAdapter | undefined;
 
   constructor(private readonly config: CaproverConfig | undefined) {}
 
@@ -336,6 +357,23 @@ export class CaproverClientAdapter implements CaproverClientPort {
     await this.send((api) => api.updateNetDataInfo({ ...current, isEnabled }));
   }
 
+  async listNetDataAlerts(state: CaproverNetDataAlertState): Promise<CaproverNetDataAlert[]> {
+    const body = await this.readNetData(`${NET_DATA_ALERTS_PATH}${STATE_TO_ALERTS_QUERY[state]}`);
+    return NetDataAlertsResponseSchema.parse(body);
+  }
+
+  async getServerMetrics(windowMinutes: number): Promise<CaproverServerMetrics> {
+    const seconds = windowMinutes * SECONDS_PER_MINUTE;
+    const [cpu, ram, load, io, network] = await Promise.all([
+      this.readNetDataSeries(CPU_CHART, seconds),
+      this.readNetDataSeries(RAM_CHART, seconds),
+      this.readNetDataSeries(LOAD_CHART, seconds),
+      this.readNetDataSeries(IO_CHART, seconds),
+      this.readNetDataSeries(NETWORK_CHART, seconds),
+    ]);
+    return NetDataMetricUtil.buildMetrics(windowMinutes, { cpu, ram, load, io, network });
+  }
+
   async getGoAccess(): Promise<CaproverGoAccess> {
     return this.request((api) => api.getGoAccessInfo(), GoAccessResponseSchema);
   }
@@ -360,6 +398,7 @@ export class CaproverClientAdapter implements CaproverClientPort {
     const oldPassword = this.config?.password ?? "";
     await this.send((api) => api.changePass(oldPassword, newPassword));
     this.apiPromise = undefined;
+    this.netDataSession = undefined;
   }
 
   async getProState(): Promise<CaproverProState> {
@@ -411,6 +450,32 @@ export class CaproverClientAdapter implements CaproverClientPort {
       registryImagePrefix: request.registryImagePrefix,
       registryType: "REMOTE_REG",
     };
+  }
+
+  private async readNetDataSeries(chart: string, seconds: number): Promise<CaproverNetDataSeries | undefined> {
+    const query = `?chart=${chart}&after=-${seconds}&points=${NET_DATA_POINTS}&group=average`;
+    try {
+      return NetDataSeriesResponseSchema.parse(await this.readNetData(`${NET_DATA_DATA_PATH}${query}`));
+    } catch (error) {
+      // Why: a server without one of the charts (no IPv4 traffic yet) still answers for the others.
+      if (error instanceof CaproverRequestError && error.httpStatus === HTTP_NOT_FOUND) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  private async readNetData(path: string): Promise<unknown> {
+    await this.getApi();
+    if (this.config === undefined) {
+      throw new CaproverConfigError();
+    }
+    this.netDataSession ??= new CaproverNetDataAdapter(this.config);
+    try {
+      return await this.netDataSession.readJson(path);
+    } catch (error) {
+      throw error instanceof CaproverRequestError ? error : this.translateError(error);
+    }
   }
 
   private async callRuntimeEndpoint<Result>(call: () => Promise<Result>): Promise<Result> {
