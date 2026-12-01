@@ -255,10 +255,37 @@ export type CaproverNetDataAlert = {
   changedAt?: string;
 };
 
-export type CaproverNetDataSeries = { dimensionToValues: Record<string, number[]> };
+export type CaproverNetDataSeries = {
+  dimensionToValues: Record<string, number[]>;
+  timestampsSec: number[];
+};
+
+export type CaproverServerMetricPoint = {
+  at: string;
+  cpuPercent?: number;
+  ramUsedPercent?: number;
+  loadAverage1m?: number;
+  diskReadKibPerSec?: number;
+  diskWriteKibPerSec?: number;
+  networkInKilobitsPerSec?: number;
+  networkOutKilobitsPerSec?: number;
+};
+
+export type ServerMetricsRange = { minutes: number }
+  | {
+    from: string;
+    to: string;
+  };
+
+export type ServerMetricsRequest = {
+  range: ServerMetricsRange;
+  points?: number;
+};
 
 export type CaproverServerMetrics = {
   windowMinutes: number;
+  from?: string;
+  to?: string;
   cpuAveragePercent?: number;
   cpuPeakPercent?: number;
   ramUsedAveragePercent?: number;
@@ -272,6 +299,7 @@ export type CaproverServerMetrics = {
   networkInKilobitsPerSec?: number;
   networkOutKilobitsPerSec?: number;
   missingMetrics: string[];
+  series?: CaproverServerMetricPoint[];
 };
 
 export type CaproverGoAccess = {
@@ -367,7 +395,7 @@ export interface CaproverClientPort {
   getNetData(): Promise<CaproverNetData>;
   setNetDataEnabled(isEnabled: boolean): Promise<void>;
   listNetDataAlerts(state: CaproverNetDataAlertState): Promise<CaproverNetDataAlert[]>;
-  getServerMetrics(windowMinutes: number): Promise<CaproverServerMetrics>;
+  getServerMetrics(request: ServerMetricsRequest): Promise<CaproverServerMetrics>;
   getGoAccess(): Promise<CaproverGoAccess>;
   setGoAccess(request: GoAccessRequest): Promise<void>;
   listGoAccessReports(appName: string): Promise<CaproverGoAccessReport[]>;

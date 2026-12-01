@@ -5,6 +5,7 @@ import {
   buildReadOutputSchema,
   CountOutputSchema,
   FlagOutputSchema,
+  RowListOutputSchema,
   TextListOutputSchema,
   TextOutputSchema,
 } from "@/Schemas/OutputSchema.ts";
@@ -37,6 +38,8 @@ export const ListNetDataAlertsOutputSchema = buildListOutputSchema("alerts");
 
 export const GetServerMetricsOutputSchema = buildReadOutputSchema({
   windowMinutes: CountOutputSchema,
+  from: z.optional(TextOutputSchema),
+  to: z.optional(TextOutputSchema),
   cpuAveragePercent: z.optional(CountOutputSchema),
   cpuPeakPercent: z.optional(CountOutputSchema),
   ramUsedAveragePercent: z.optional(CountOutputSchema),
@@ -50,4 +53,5 @@ export const GetServerMetricsOutputSchema = buildReadOutputSchema({
   networkInKilobitsPerSec: z.optional(CountOutputSchema),
   networkOutKilobitsPerSec: z.optional(CountOutputSchema),
   missingMetrics: TextListOutputSchema,
+  series: z.optional(RowListOutputSchema),
 });

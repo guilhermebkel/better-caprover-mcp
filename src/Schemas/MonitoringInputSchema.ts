@@ -19,7 +19,10 @@ const MAX_APP_NAME_LENGTH = 100;
 const MAX_FILTER_LENGTH = 200;
 const MAX_CRON_LENGTH = 100;
 const MAX_RETENTION_DAYS = 3650;
-const MAX_METRICS_WINDOW_MINUTES = 60;
+const MAX_METRICS_WINDOW_MINUTES = 10_080;
+const MIN_METRICS_POINTS = 2;
+const MAX_METRICS_POINTS = 60;
+const MILLISECONDS_PER_MINUTE = 60_000;
 
 export const GetNetDataInputSchema: z.ZodType<Record<string, never>> = z.strictObject({});
 
@@ -69,8 +72,40 @@ export const ListNetDataAlertsInputSchema: z.ZodType<ListNetDataAlertsInput> = z
   ),
 });
 
+const addMetricsRangeIssues = (input: GetServerMetricsInput, context: z.RefinementCtx): void => {
+  const hasFrom = input.from !== undefined;
+  const hasTo = input.to !== undefined;
+  if ((hasFrom || hasTo) && input.minutes !== undefined) {
+    context.addIssue({ code: "custom", message: "Use either `minutes` or `from` and `to`, not both.", path: ["minutes"] });
+  }
+  if (hasFrom !== hasTo) {
+    context.addIssue({ code: "custom", message: "`from` and `to` go together: set both or neither.", path: ["to"] });
+  }
+  if (input.from !== undefined && input.to !== undefined) {
+    const spanMinutes = (Date.parse(input.to) - Date.parse(input.from)) / MILLISECONDS_PER_MINUTE;
+    if (spanMinutes <= 0) {
+      context.addIssue({ code: "custom", message: "`to` must be after `from`.", path: ["to"] });
+    }
+    if (spanMinutes > MAX_METRICS_WINDOW_MINUTES) {
+      context.addIssue({ code: "custom", message: "The range is at most 7 days (10080 minutes).", path: ["to"] });
+    }
+  }
+};
+
 export const GetServerMetricsInputSchema: z.ZodType<GetServerMetricsInput> = z.strictObject({
   minutes: z.number().int().min(1).max(MAX_METRICS_WINDOW_MINUTES).optional().describe(
-    `How many minutes back to look, from 1 to ${MAX_METRICS_WINDOW_MINUTES}. Default: 5.`,
+    `How many minutes back from now to look, from 1 to ${MAX_METRICS_WINDOW_MINUTES} (7 days). `
+    + "Use it, or `from` and `to`, not both. Default: 5.",
   ),
-});
+  from: z.iso.datetime({ offset: true }).optional().describe(
+    "Start of a fixed range, in ISO 8601, for example `2026-12-01T14:00:00Z`. Goes with `to`; do not combine with `minutes`. "
+    + "NetData keeps about a week of history, so older data is not there.",
+  ),
+  to: z.iso.datetime({ offset: true }).optional().describe(
+    "End of a fixed range, in ISO 8601, for example `2026-12-01T15:00:00Z`. Goes with `from`. The range is at most 7 days.",
+  ),
+  points: z.number().int().min(MIN_METRICS_POINTS).max(MAX_METRICS_POINTS).optional().describe(
+    `How many points \`series\` holds, from ${MIN_METRICS_POINTS} to ${MAX_METRICS_POINTS}, evenly spaced over the window, `
+    + "oldest first, each with its time. Default: no series, only the summary.",
+  ),
+}).superRefine(addMetricsRangeIssues);

@@ -18,4 +18,9 @@ export type ListNetDataAlertsField = "alertName" | "chartName" | "status" | "des
 
 export type ListNetDataAlertsInput = ListInput<ListNetDataAlertsField> & { state?: CaproverNetDataAlertState };
 
-export type GetServerMetricsInput = { minutes?: number };
+export type GetServerMetricsInput = {
+  minutes?: number;
+  from?: string;
+  to?: string;
+  points?: number;
+};

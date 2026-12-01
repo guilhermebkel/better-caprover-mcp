@@ -54,6 +54,7 @@ import { EnvUtil } from "@/Utils/EnvUtil.ts";
 const FAKE_PASSWORD = "fake-password-9876";
 const API = "/api/v2";
 const NET_DATA = "/net-data-monitor/api/v1";
+const LAST_5_MINUTES = { range: { minutes: 5 } };
 const CUSTOM_DOMAIN = "www.example.org";
 const VOLUME_NAME = "web-data";
 const IMAGE_NAME = "nginx:1.27";
@@ -1198,7 +1199,7 @@ describe("CaproverClientAdapter.getServerMetrics()", () => {
   it("summarizes every chart over the window, worked out from the recorded series", async () => {
     const { client } = await start();
 
-    expect(await client.getServerMetrics(5)).toStrictEqual({
+    expect(await client.getServerMetrics(LAST_5_MINUTES)).toStrictEqual({
       windowMinutes: 5,
       cpuAveragePercent: 0.56,
       cpuPeakPercent: 0.9,
@@ -1219,7 +1220,7 @@ describe("CaproverClientAdapter.getServerMetrics()", () => {
   it("asks NetData for the window in seconds with six averaged points per chart", async () => {
     const { client, mock } = await start();
 
-    await client.getServerMetrics(10);
+    await client.getServerMetrics({ range: { minutes: 10 } });
 
     const queries = mock.requests.filter((request) => request.path === `${NET_DATA}/data`).map((request) => request.query);
     expect(queries.toSorted()).toStrictEqual([
@@ -1231,12 +1232,95 @@ describe("CaproverClientAdapter.getServerMetrics()", () => {
     ]);
   });
 
+  it("returns the series with the time of each point, oldest first, worked out from the recorded series", async () => {
+    const { client } = await start();
+
+    const metrics = await client.getServerMetrics({ range: { minutes: 5 }, points: 6 });
+
+    expect(metrics.series).toStrictEqual([
+      { at: "2026-12-01T17:19:20.000Z", loadAverage1m: 0 },
+      {
+        at: "2026-12-01T17:19:30.000Z",
+        cpuPercent: 0.9,
+        ramUsedPercent: 3.09,
+        loadAverage1m: 0,
+        diskReadKibPerSec: 0,
+        diskWriteKibPerSec: 1.6,
+        networkInKilobitsPerSec: 400,
+        networkOutKilobitsPerSec: 100,
+      },
+      { at: "2026-12-01T17:19:40.000Z", cpuPercent: 0.65, ramUsedPercent: 3.04, loadAverage1m: 0, diskReadKibPerSec: 17.2, diskWriteKibPerSec: 6.4 },
+      {
+        at: "2026-12-01T17:19:50.000Z",
+        cpuPercent: 0.3,
+        ramUsedPercent: 3.03,
+        loadAverage1m: 0,
+        diskReadKibPerSec: 0,
+        diskWriteKibPerSec: 474.8,
+        networkInKilobitsPerSec: 100,
+        networkOutKilobitsPerSec: 80,
+      },
+      {
+        at: "2026-12-01T17:20:00.000Z",
+        cpuPercent: 0.55,
+        ramUsedPercent: 3.03,
+        loadAverage1m: 0,
+        diskReadKibPerSec: 0,
+        diskWriteKibPerSec: 1.2,
+        networkInKilobitsPerSec: 300,
+        networkOutKilobitsPerSec: 120,
+      },
+      {
+        at: "2026-12-01T17:20:10.000Z",
+        cpuPercent: 0.4,
+        ramUsedPercent: 3.03,
+        loadAverage1m: 0,
+        diskReadKibPerSec: 0,
+        diskWriteKibPerSec: 1.2,
+        networkInKilobitsPerSec: 200,
+        networkOutKilobitsPerSec: 100,
+      },
+    ]);
+  });
+
+  it("returns no series when no points were asked for", async () => {
+    const { client } = await start();
+
+    const metrics = await client.getServerMetrics(LAST_5_MINUTES);
+
+    expect(metrics).not.toHaveProperty("series");
+  });
+
+  it("asks NetData for the number of points that was asked for", async () => {
+    const { client, mock } = await start();
+
+    await client.getServerMetrics({ range: { minutes: 5 }, points: 30 });
+
+    const queries = mock.requests.filter((request) => request.path === `${NET_DATA}/data`).map((request) => request.query);
+    expect(queries).toHaveLength(5);
+    expect(queries.every((query) => query.includes("&points=30&"))).toBe(true);
+  });
+
+  it("asks NetData for a fixed range in epoch seconds and reports it in the answer", async () => {
+    const { client, mock } = await start();
+
+    const metrics = await client.getServerMetrics({ range: { from: "2026-12-01T17:00:00Z", to: "2026-12-01T17:30:00+00:00" } });
+
+    const queries = mock.requests.filter((request) => request.path === `${NET_DATA}/data`).map((request) => request.query);
+    expect(queries.toSorted()[0]).toBe("chart=system.cpu&after=1796144400&before=1796146200&points=6&group=average");
+    expect([metrics.windowMinutes, metrics.from, metrics.to]).toStrictEqual([
+      30,
+      "2026-12-01T17:00:00.000Z",
+      "2026-12-01T17:30:00.000Z",
+    ]);
+  });
+
   it("leaves a number out and names it when NetData has no chart for it", async () => {
     const routes = buildRoutes();
     routes.delete(`GET ${NET_DATA}/data#system.ip`);
     const { client } = await start(routes);
 
-    const metrics = await client.getServerMetrics(5);
+    const metrics = await client.getServerMetrics(LAST_5_MINUTES);
 
     expect(metrics.missingMetrics).toStrictEqual(["network"]);
     expect(metrics.networkInKilobitsPerSec).toBeUndefined();
@@ -1248,6 +1332,6 @@ describe("CaproverClientAdapter.getServerMetrics()", () => {
     routes.set(`GET ${NET_DATA}/data#system.cpu`, "NetData is not running! Are you sure you have started it?");
     const { client } = await start(routes, { routeToStatus: new Map([[`GET ${NET_DATA}/data#system.cpu`, 500]]) });
 
-    await expect(client.getServerMetrics(5)).rejects.toThrow("Turn it on with `set_net_data`");
+    await expect(client.getServerMetrics(LAST_5_MINUTES)).rejects.toThrow("Turn it on with `set_net_data`");
   });
 });

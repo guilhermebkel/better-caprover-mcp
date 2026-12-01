@@ -450,14 +450,14 @@ export const NetDataSeriesResponseSchema: z.ZodType<CaproverNetDataSeries> = z.o
   data: z.array(NetDataRowSchema),
 }).transform((response): CaproverNetDataSeries => {
   const [, ...dimensions] = response.labels;
-  const rows = response.data
-    .map(([, ...values]) => values)
-    .filter((values) => values.some((value) => value !== null));
+  const keptRows = response.data.filter(([, ...values]) => values.some((value) => value !== null));
+  const timestampsSec = keptRows.map(([time]) => time ?? 0);
+  const rows = keptRows.map(([, ...values]) => values);
   const entries = dimensions.map((dimension, index) => [
     dimension,
     rows.map((values) => values[index] ?? 0),
   ] as const);
-  return { dimensionToValues: Object.fromEntries(entries) };
+  return { dimensionToValues: Object.fromEntries(entries), timestampsSec };
 });
 
 export const GoAccessResponseSchema: z.ZodType<CaproverGoAccess> = z.object({

@@ -24,7 +24,9 @@ import type {
   CaproverProject,
   CaproverProState,
   CaproverRegistryList,
+  CaproverServerMetricPoint,
   CaproverServerMetrics,
+  ServerMetricsRequest,
   CaproverSystemInfo,
   CaproverTheme,
   CaproverUnusedImage,
@@ -402,10 +404,19 @@ export class FakeCaproverClientAdapter implements CaproverClientPort {
     return stateToAlerts[state];
   }
 
-  async getServerMetrics(windowMinutes: number): Promise<CaproverServerMetrics> {
-    await this.record(`getServerMetrics:${windowMinutes}`);
+  async getServerMetrics(request: ServerMetricsRequest): Promise<CaproverServerMetrics> {
+    await this.record(`getServerMetrics:${JSON.stringify(request)}`);
+    const { range, points } = request;
+    const window = "minutes" in range
+      ? { windowMinutes: range.minutes }
+      : { windowMinutes: 60, from: range.from, to: range.to };
+    const series = Array.from({ length: points ?? 0 }, (_, index): CaproverServerMetricPoint => ({
+      at: new Date(Date.UTC(2026, 11, 1, 17, index)).toISOString(),
+      cpuPercent: 10 + index,
+      ramUsedPercent: 50,
+    }));
     return {
-      windowMinutes,
+      ...window,
       cpuAveragePercent: 12.3,
       cpuPeakPercent: 20.5,
       ramUsedAveragePercent: 54.8,
@@ -419,6 +430,7 @@ export class FakeCaproverClientAdapter implements CaproverClientPort {
       networkInKilobitsPerSec: 281.9,
       networkOutKilobitsPerSec: 211.7,
       missingMetrics: [],
+      ...(points === undefined ? {} : { series }),
     };
   }
 

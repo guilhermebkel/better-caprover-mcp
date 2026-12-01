@@ -85,17 +85,50 @@ describe("CaproverClientAdapter against a real CapRover", () => {
   it("reads the NetData alerts and the server metrics through the dashboard cookie once NetData runs", async () => {
     await client.setNetDataEnabled(true);
 
-    await expect.poll(async () => (await client.getServerMetrics(1)).cpuAveragePercent, {
+    await expect.poll(async () => (await client.getServerMetrics({ range: { minutes: 1 } })).cpuAveragePercent, {
       timeout: NET_DATA_TIMEOUT_MS,
       interval: 5000,
     }).toBeGreaterThanOrEqual(0);
 
-    const metrics = await client.getServerMetrics(1);
+    const metrics = await client.getServerMetrics({ range: { minutes: 1 } });
     const alerts = await client.listNetDataAlerts("all");
 
     expect(metrics.ramUsedAveragePercent).toBeLessThanOrEqual(PERCENT_MAX);
     expect(metrics.ramTotalMib).toBeGreaterThan(0);
     expect(alerts.length).toBeGreaterThan(0);
+  }, NET_DATA_TIMEOUT_MS + POLL_TIMEOUT_MS);
+
+  it("returns the series of the last minutes, oldest first, with the time of each point", async () => {
+    await client.setNetDataEnabled(true);
+    const readTimes = async () => {
+      const { series } = await client.getServerMetrics({ range: { minutes: 2 }, points: 6 });
+      return (series ?? []).map((point) => point.at);
+    };
+
+    await expect.poll(readTimes, { timeout: NET_DATA_TIMEOUT_MS, interval: 5000 }).not.toHaveLength(0);
+
+    const times = await readTimes();
+    expect(times).toStrictEqual(times.toSorted());
+    expect(times.every((time) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(time))).toBe(true);
+  }, NET_DATA_TIMEOUT_MS + POLL_TIMEOUT_MS);
+
+  it("reads a fixed range and says which one it read", async () => {
+    await client.setNetDataEnabled(true);
+    const readRange = async () => {
+      const toMs = Math.floor(Date.now() / 1000) * 1000;
+      const from = new Date(toMs - 2 * 60_000).toISOString();
+      const to = new Date(toMs).toISOString();
+      const metrics = await client.getServerMetrics({ range: { from, to }, points: 4 });
+      return { from, to, metrics };
+    };
+
+    await expect.poll(async () => (await readRange()).metrics.series, {
+      timeout: NET_DATA_TIMEOUT_MS,
+      interval: 5000,
+    }).not.toHaveLength(0);
+
+    const { from, to, metrics } = await readRange();
+    expect([metrics.windowMinutes, metrics.from, metrics.to]).toStrictEqual([2, from, to]);
   }, NET_DATA_TIMEOUT_MS + POLL_TIMEOUT_MS);
 
   it("turns NetData off again", async () => {

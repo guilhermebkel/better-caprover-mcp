@@ -1,17 +1,40 @@
-import type { CaproverNetDataSeries, CaproverServerMetrics } from "@/Protocols/CaproverClientProtocol.ts";
-import type { NetDataMetricName, NetDataMetricSeries } from "@/Protocols/NetDataMetricProtocol.ts";
+import type {
+  CaproverNetDataSeries,
+  CaproverServerMetricPoint,
+  CaproverServerMetrics,
+} from "@/Protocols/CaproverClientProtocol.ts";
+import type {
+  MetricPointField,
+  MetricReading,
+  NetDataMetricName,
+  NetDataMetricSeries,
+} from "@/Protocols/NetDataMetricProtocol.ts";
 
 const PERCENT = 100;
 const ROUNDING_FACTOR = 100;
+const MILLISECONDS_PER_SECOND = 1000;
 const ALL_METRICS: readonly NetDataMetricName[] = ["cpu", "ram", "load", "disk", "network"];
+const POINT_FIELDS: readonly MetricPointField[] = [
+  "cpuPercent",
+  "ramUsedPercent",
+  "loadAverage1m",
+  "diskReadKibPerSec",
+  "diskWriteKibPerSec",
+  "networkInKilobitsPerSec",
+  "networkOutKilobitsPerSec",
+];
 
 export class NetDataMetricUtil {
-  static buildMetrics(windowMinutes: number, series: NetDataMetricSeries): CaproverServerMetrics {
+  static buildMetrics(
+    windowMinutes: number,
+    series: NetDataMetricSeries,
+    shouldIncludeSeries: boolean,
+  ): CaproverServerMetrics {
     const cpu = NetDataMetricUtil.readBuckets(series.cpu, undefined);
     const ramUsed = NetDataMetricUtil.readRamUsedPercent(series.ram);
     const ramTotal = NetDataMetricUtil.readBuckets(series.ram, undefined);
     const { load, io, network } = series;
-    return {
+    const metrics: CaproverServerMetrics = {
       windowMinutes,
       ...NetDataMetricUtil.pick("cpuAveragePercent", NetDataMetricUtil.getAverage(cpu)),
       ...NetDataMetricUtil.pick("cpuPeakPercent", NetDataMetricUtil.findPeak(cpu)),
@@ -27,6 +50,35 @@ export class NetDataMetricUtil {
       ...NetDataMetricUtil.pick("networkOutKilobitsPerSec", NetDataMetricUtil.readMagnitude(network, "sent")),
       missingMetrics: NetDataMetricUtil.listMissing(series),
     };
+    return shouldIncludeSeries ? { ...metrics, series: NetDataMetricUtil.buildPoints(series) } : metrics;
+  }
+
+  private static buildPoints(series: NetDataMetricSeries): CaproverServerMetricPoint[] {
+    const { cpu, ram, load, io, network } = series;
+    const fieldToReading: Record<MetricPointField, MetricReading> = {
+      cpuPercent: { series: cpu, values: NetDataMetricUtil.readBuckets(cpu, undefined) },
+      ramUsedPercent: { series: ram, values: NetDataMetricUtil.readRamUsedPercent(ram) },
+      loadAverage1m: { series: load, values: NetDataMetricUtil.readBuckets(load, ["load1"]) },
+      diskReadKibPerSec: { series: io, values: NetDataMetricUtil.readMagnitudes(io, "in") },
+      diskWriteKibPerSec: { series: io, values: NetDataMetricUtil.readMagnitudes(io, "out") },
+      networkInKilobitsPerSec: { series: network, values: NetDataMetricUtil.readMagnitudes(network, "received") },
+      networkOutKilobitsPerSec: { series: network, values: NetDataMetricUtil.readMagnitudes(network, "sent") },
+    };
+    const timeToPoint = new Map<number, Partial<Record<MetricPointField, number>>>();
+    POINT_FIELDS.forEach((field) => {
+      const { series: fieldSeries, values } = fieldToReading[field];
+      values.forEach((value, index) => {
+        const time = fieldSeries?.timestampsSec[index];
+        if (time !== undefined) {
+          const point = timeToPoint.get(time) ?? {};
+          point[field] = NetDataMetricUtil.round(value);
+          timeToPoint.set(time, point);
+        }
+      });
+    });
+    return [...timeToPoint.entries()]
+      .toSorted(([firstTime], [secondTime]) => firstTime - secondTime)
+      .map(([time, point]) => ({ at: new Date(time * MILLISECONDS_PER_SECOND).toISOString(), ...point }));
   }
 
   private static listMissing(series: NetDataMetricSeries): string[] {
@@ -48,8 +100,11 @@ export class NetDataMetricUtil {
     key: Key,
     value: number | undefined,
   ): Partial<Record<Key, number>> {
-    const rounded = value === undefined ? undefined : Math.round(value * ROUNDING_FACTOR) / ROUNDING_FACTOR;
-    return rounded === undefined ? {} : { [key]: rounded } as Partial<Record<Key, number>>;
+    return value === undefined ? {} : { [key]: NetDataMetricUtil.round(value) } as Partial<Record<Key, number>>;
+  }
+
+  private static round(value: number): number {
+    return Math.round(value * ROUNDING_FACTOR) / ROUNDING_FACTOR;
   }
 
   private static readBuckets(series: CaproverNetDataSeries | undefined, dimensions: string[] | undefined): number[] {
@@ -76,9 +131,12 @@ export class NetDataMetricUtil {
     return NetDataMetricUtil.getAverage(NetDataMetricUtil.readBuckets(series, [dimension]));
   }
 
+  private static readMagnitudes(series: CaproverNetDataSeries | undefined, dimension: string): number[] {
+    return NetDataMetricUtil.readBuckets(series, [dimension]).map((bucket) => Math.abs(bucket));
+  }
+
   private static readMagnitude(series: CaproverNetDataSeries | undefined, dimension: string): number | undefined {
-    const buckets = NetDataMetricUtil.readBuckets(series, [dimension]).map((bucket) => Math.abs(bucket));
-    return NetDataMetricUtil.getAverage(buckets);
+    return NetDataMetricUtil.getAverage(NetDataMetricUtil.readMagnitudes(series, dimension));
   }
 
   private static getAverage(values: number[]): number | undefined {

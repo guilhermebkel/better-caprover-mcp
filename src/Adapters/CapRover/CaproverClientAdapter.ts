@@ -30,6 +30,8 @@ import type {
   CaproverProState,
   CaproverRegistryList,
   CaproverServerMetrics,
+  ServerMetricsRange,
+  ServerMetricsRequest,
   CaproverSystemInfo,
   CaproverTheme,
   CaproverUnusedImage,
@@ -43,6 +45,7 @@ import type {
   ThemeRequest,
 } from "@/Protocols/CaproverClientProtocol.ts";
 import type { Env } from "@/Protocols/EnvProtocol.ts";
+import type { MetricsWindow } from "@/Protocols/NetDataMetricProtocol.ts";
 import {
   AppListResponseSchema,
   AppLogsResponseSchema,
@@ -90,6 +93,7 @@ const NET_DATA_ALERTS_PATH = "/net-data-monitor/api/v1/alarms";
 const NET_DATA_DATA_PATH = "/net-data-monitor/api/v1/data";
 const NET_DATA_POINTS = 6;
 const SECONDS_PER_MINUTE = 60;
+const MILLISECONDS_PER_SECOND = 1000;
 const STATE_TO_ALERTS_QUERY: Record<CaproverNetDataAlertState, string> = { raised: "", all: "?all" };
 const CPU_CHART = "system.cpu";
 const RAM_CHART = "system.ram";
@@ -362,16 +366,26 @@ export class CaproverClientAdapter implements CaproverClientPort {
     return NetDataAlertsResponseSchema.parse(body);
   }
 
-  async getServerMetrics(windowMinutes: number): Promise<CaproverServerMetrics> {
-    const seconds = windowMinutes * SECONDS_PER_MINUTE;
+  async getServerMetrics(request: ServerMetricsRequest): Promise<CaproverServerMetrics> {
+    const window = CaproverClientAdapter.resolveMetricsWindow(request.range);
+    const pointCount = request.points ?? NET_DATA_POINTS;
+    const { rangeQuery } = window;
+    const read = (chart: string): Promise<CaproverNetDataSeries | undefined> => (
+      this.readNetDataSeries(chart, rangeQuery, pointCount)
+    );
     const [cpu, ram, load, io, network] = await Promise.all([
-      this.readNetDataSeries(CPU_CHART, seconds),
-      this.readNetDataSeries(RAM_CHART, seconds),
-      this.readNetDataSeries(LOAD_CHART, seconds),
-      this.readNetDataSeries(IO_CHART, seconds),
-      this.readNetDataSeries(NETWORK_CHART, seconds),
+      read(CPU_CHART),
+      read(RAM_CHART),
+      read(LOAD_CHART),
+      read(IO_CHART),
+      read(NETWORK_CHART),
     ]);
-    return NetDataMetricUtil.buildMetrics(windowMinutes, { cpu, ram, load, io, network });
+    const metrics = NetDataMetricUtil.buildMetrics(
+      window.windowMinutes,
+      { cpu, ram, load, io, network },
+      request.points !== undefined,
+    );
+    return { ...metrics, ...window.bounds };
   }
 
   async getGoAccess(): Promise<CaproverGoAccess> {
@@ -452,8 +466,29 @@ export class CaproverClientAdapter implements CaproverClientPort {
     };
   }
 
-  private async readNetDataSeries(chart: string, seconds: number): Promise<CaproverNetDataSeries | undefined> {
-    const query = `?chart=${chart}&after=-${seconds}&points=${NET_DATA_POINTS}&group=average`;
+  private static resolveMetricsWindow(range: ServerMetricsRange): MetricsWindow {
+    if ("minutes" in range) {
+      const rangeQuery = `after=-${range.minutes * SECONDS_PER_MINUTE}`;
+      return { rangeQuery, windowMinutes: range.minutes, bounds: {} };
+    }
+    const fromSec = Math.floor(Date.parse(range.from) / MILLISECONDS_PER_SECOND);
+    const toSec = Math.floor(Date.parse(range.to) / MILLISECONDS_PER_SECOND);
+    return {
+      rangeQuery: `after=${fromSec}&before=${toSec}`,
+      windowMinutes: Math.round((toSec - fromSec) / SECONDS_PER_MINUTE),
+      bounds: {
+        from: new Date(fromSec * MILLISECONDS_PER_SECOND).toISOString(),
+        to: new Date(toSec * MILLISECONDS_PER_SECOND).toISOString(),
+      },
+    };
+  }
+
+  private async readNetDataSeries(
+    chart: string,
+    rangeQuery: string,
+    pointCount: number,
+  ): Promise<CaproverNetDataSeries | undefined> {
+    const query = `?chart=${chart}&${rangeQuery}&points=${pointCount}&group=average`;
     try {
       return NetDataSeriesResponseSchema.parse(await this.readNetData(`${NET_DATA_DATA_PATH}${query}`));
     } catch (error) {

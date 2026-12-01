@@ -14,3 +14,25 @@ export type NetDataReply = {
   httpStatus: number;
   text: string;
 };
+
+export type MetricPointField = "cpuPercent"
+  | "ramUsedPercent"
+  | "loadAverage1m"
+  | "diskReadKibPerSec"
+  | "diskWriteKibPerSec"
+  | "networkInKilobitsPerSec"
+  | "networkOutKilobitsPerSec";
+
+export type MetricReading = {
+  series: CaproverNetDataSeries | undefined;
+  values: number[];
+};
+
+export type MetricsWindow = {
+  rangeQuery: string;
+  windowMinutes: number;
+  bounds: {
+    from?: string;
+    to?: string;
+  };
+};
