@@ -30,6 +30,14 @@ _Avoid_: SSE-only transport
 A group of operations the `tools` surface turns on together, such as `apps` or `domains`. `CAPROVER_MCP_TOOLSETS` picks them; the default is `core,apps,domains,oneclick` so the tool list stays short. The list is in `docs/product/risk-tiers.md`.
 _Avoid_: category, bundle
 
+**NetData**:
+The monitoring container CapRover can start (`get_net_data`, `set_net_data`). This server reads its alerts and its numbers for the whole server through `<CAPROVER_URL>/net-data-monitor`, with the session cookie that the CapRover login sets (`docs/adr/0016-netdata-is-read-through-the-caprover-dashboard-path.md`). It has no numbers per app.
+_Avoid_: monitoring tool, Netdata
+
+**Branch image**:
+The Docker image that every push to a branch other than `main` publishes, tagged with the branch name (`feat/x` is `feat-x`), so a change can run on a CapRover before it is merged. A release writes the version tags and `latest`, never this one (`docs/product/releasing.md`).
+_Avoid_: preview, snapshot
+
 **Password**:
 The one credential of a CapRover server, with at most 29 characters. There is no user name and no two-factor code (`docs/adr/0010-the-server-logs-in-with-the-password-only.md`).
 _Avoid_: login, account, user

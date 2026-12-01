@@ -12,6 +12,8 @@ import type {
   CaproverGoAccessReport,
   CaproverLoadBalancer,
   CaproverNetData,
+  CaproverNetDataAlert,
+  CaproverNetDataAlertState,
   CaproverNginxConfig,
   CaproverNode,
   CaproverNodeDisks,
@@ -22,6 +24,9 @@ import type {
   CaproverProject,
   CaproverProState,
   CaproverRegistryList,
+  CaproverServerMetricPoint,
+  CaproverServerMetrics,
+  ServerMetricsRequest,
   CaproverSystemInfo,
   CaproverTheme,
   CaproverUnusedImage,
@@ -355,6 +360,78 @@ export class FakeCaproverClientAdapter implements CaproverClientPort {
 
   async setNetDataEnabled(isEnabled: boolean): Promise<void> {
     await this.record(`setNetDataEnabled:${isEnabled}`);
+  }
+
+  async listNetDataAlerts(state: CaproverNetDataAlertState): Promise<CaproverNetDataAlert[]> {
+    await this.record(`listNetDataAlerts:${state}`);
+    const warning: CaproverNetDataAlert = {
+      alertName: "system_clock_sync_state",
+      chartName: "system.clock_sync_state",
+      status: "warning",
+      description: "when set to 0, the system kernel believes the system clock is not properly synchronized",
+      units: "synchronization state",
+      value: 0,
+      changedAt: "2026-12-01T17:00:52.000Z",
+    };
+    const critical: CaproverNetDataAlert = {
+      alertName: "ram_in_use",
+      chartName: "system.ram",
+      status: "critical",
+      description: "system memory utilization",
+      units: "%",
+      value: 96.5,
+      changedAt: "2026-12-01T17:05:00.000Z",
+    };
+    const clear: CaproverNetDataAlert = {
+      alertName: "load_average_15",
+      chartName: "system.load",
+      status: "clear",
+      description: "system fifteen-minute load average",
+      units: "load",
+      value: 0.2,
+    };
+    const unknown: CaproverNetDataAlert = {
+      alertName: "oom_kill",
+      chartName: "mem.oom_kill",
+      status: "unknown",
+      description: "number of out of memory kills in the last 30 minutes",
+      units: "kills",
+    };
+    const stateToAlerts: Record<CaproverNetDataAlertState, CaproverNetDataAlert[]> = {
+      all: [unknown, clear, warning, critical],
+      raised: [warning, critical],
+    };
+    return stateToAlerts[state];
+  }
+
+  async getServerMetrics(request: ServerMetricsRequest): Promise<CaproverServerMetrics> {
+    await this.record(`getServerMetrics:${JSON.stringify(request)}`);
+    const { range, points } = request;
+    const window = "minutes" in range
+      ? { windowMinutes: range.minutes }
+      : { windowMinutes: 60, from: range.from, to: range.to };
+    const series = Array.from({ length: points ?? 0 }, (_, index): CaproverServerMetricPoint => ({
+      at: new Date(Date.UTC(2026, 11, 1, 17, index)).toISOString(),
+      cpuPercent: 10 + index,
+      ramUsedPercent: 50,
+    }));
+    return {
+      ...window,
+      cpuAveragePercent: 12.3,
+      cpuPeakPercent: 20.5,
+      ramUsedAveragePercent: 54.8,
+      ramUsedPeakPercent: 60.1,
+      ramTotalMib: 16384,
+      loadAverage1m: 0.4,
+      loadAverage5m: 0.3,
+      loadAverage15m: 0.2,
+      diskReadKibPerSec: 0,
+      diskWriteKibPerSec: 12.5,
+      networkInKilobitsPerSec: 281.9,
+      networkOutKilobitsPerSec: 211.7,
+      missingMetrics: [],
+      ...(points === undefined ? {} : { series }),
+    };
   }
 
   async getGoAccess(): Promise<CaproverGoAccess> {

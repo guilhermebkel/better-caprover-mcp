@@ -20,6 +20,17 @@ If a run fails after the tag is pushed, run it again with `none`: it sees the ta
 
 A bad release is not deleted: release the next patch. `npm deprecate` marks the bad one.
 
+## Branch images
+
+A push to any branch except `main` publishes that branch as an image, `ghcr.io/guilhermebkel/better-caprover-mcp:<branch>`, so a change can run on a real CapRover before it is merged. The workflow is `.github/workflows/preview.yml`.
+
+- The tag is the branch name made safe for Docker: lower case, `/` and other characters become `-` (`feat/x` is `feat-x`). It is built from the same `Dockerfile` and for the same platforms as a release; only the tag differs, so `latest` and the version tags are never written.
+- When the branch has an open pull request, the workflow comments the image on it and updates that comment on every push.
+- Deleting the branch deletes its tag. GHCR keeps the last tagged version of a package, so the workflow warns instead of failing then.
+- Actions, Branch image, "Run workflow" builds or removes the image of a branch by hand (`deploy` or `delete`).
+- The image has the same package visibility as the release image (step 3 of "One time").
+- To try a branch on a CapRover: deploy the image to an app with "Deploy via ImageName" and set the environment variables of the HTTP mode (`docs/product/remote-http.md`).
+
 ## What the checks guard
 
 - `pnpm check:pack`: the package holds only `dist/`, `package.json`, `LICENSE` and `README.md`, is under 5 MB, and npm did not correct the manifest.

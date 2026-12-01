@@ -44,7 +44,7 @@ This is the list the issue proposed. It stays a proposal until the maintainer co
 
 ## Every SDK method
 
-`get_access` and `get_guide` wrap no SDK method: both are `read` operations of the `core` toolset.
+`get_access` and `get_guide` wrap no SDK method: both are `read` operations of the `core` toolset. `list_net_data_alerts` and `get_server_metrics` wrap none either: both are `read` operations of the `monitoring` toolset that read NetData through the CapRover dashboard path ([ADR 0016](../adr/0016-netdata-is-read-through-the-caprover-dashboard-path.md)).
 
 | SDK method | Operation | Tier | Toolset |
 | --- | --- | --- | --- |

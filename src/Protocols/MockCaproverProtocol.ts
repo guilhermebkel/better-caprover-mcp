@@ -3,5 +3,6 @@ export type MockRequest = {
   path: string;
   query: string;
   token: string | undefined;
+  cookie: string | undefined;
   body: unknown;
 };

@@ -241,6 +241,67 @@ export type CaproverNetData = {
   configuredChannels: string[];
 };
 
+export type CaproverNetDataAlertState = "raised" | "all";
+
+export type CaproverNetDataAlertStatus = "critical" | "warning" | "clear" | "unknown";
+
+export type CaproverNetDataAlert = {
+  alertName: string;
+  chartName: string;
+  status: CaproverNetDataAlertStatus;
+  description: string;
+  units: string;
+  value?: number;
+  changedAt?: string;
+};
+
+export type CaproverNetDataSeries = {
+  dimensionToValues: Record<string, number[]>;
+  timestampsSec: number[];
+};
+
+export type CaproverServerMetricPoint = {
+  at: string;
+  cpuPercent?: number;
+  ramUsedPercent?: number;
+  loadAverage1m?: number;
+  diskReadKibPerSec?: number;
+  diskWriteKibPerSec?: number;
+  networkInKilobitsPerSec?: number;
+  networkOutKilobitsPerSec?: number;
+};
+
+export type ServerMetricsRange = { minutes: number }
+  | {
+    from: string;
+    to: string;
+  };
+
+export type ServerMetricsRequest = {
+  range: ServerMetricsRange;
+  points?: number;
+};
+
+export type CaproverServerMetrics = {
+  windowMinutes: number;
+  from?: string;
+  to?: string;
+  cpuAveragePercent?: number;
+  cpuPeakPercent?: number;
+  ramUsedAveragePercent?: number;
+  ramUsedPeakPercent?: number;
+  ramTotalMib?: number;
+  loadAverage1m?: number;
+  loadAverage5m?: number;
+  loadAverage15m?: number;
+  diskReadKibPerSec?: number;
+  diskWriteKibPerSec?: number;
+  networkInKilobitsPerSec?: number;
+  networkOutKilobitsPerSec?: number;
+  missingMetrics: string[];
+  series?: CaproverServerMetricPoint[];
+};
+
 export type CaproverGoAccess = {
   isEnabled: boolean;
   rotationFrequencyCron: string;
@@ -333,6 +394,8 @@ export interface CaproverClientPort {
   setNginxConfig(baseConfig: string, captainConfig: string): Promise<void>;
   getNetData(): Promise<CaproverNetData>;
   setNetDataEnabled(isEnabled: boolean): Promise<void>;
+  listNetDataAlerts(state: CaproverNetDataAlertState): Promise<CaproverNetDataAlert[]>;
+  getServerMetrics(request: ServerMetricsRequest): Promise<CaproverServerMetrics>;
   getGoAccess(): Promise<CaproverGoAccess>;
   setGoAccess(request: GoAccessRequest): Promise<void>;
   listGoAccessReports(appName: string): Promise<CaproverGoAccessReport[]>;

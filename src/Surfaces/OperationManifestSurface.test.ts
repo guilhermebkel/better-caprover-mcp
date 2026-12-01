@@ -128,6 +128,8 @@ const CONTRACT_ROWS: ContractRow[] = [
   ["update_caprover", {}],
   ["get_net_data", {}],
   ["set_net_data", { is_enabled: false }],
+  ["list_net_data_alerts", {}],
+  ["get_server_metrics", {}],
   ["get_go_access", {}],
   ["set_go_access", { is_enabled: true }],
   ["list_go_access_reports", { app_name: "web" }],
@@ -248,6 +250,8 @@ describe("OperationManifestSurface.build()", () => {
       "update_caprover:critical",
       "get_net_data:read",
       "set_net_data:write",
+      "list_net_data_alerts:read",
+      "get_server_metrics:read",
       "get_go_access:read",
       "set_go_access:write",
       "list_go_access_reports:read",
@@ -264,11 +268,11 @@ describe("OperationManifestSurface.build()", () => {
     ]);
   });
 
-  it("has 31 read, 26 write, 6 destructive and 8 critical operations", () => {
+  it("has 33 read, 26 write, 6 destructive and 8 critical operations", () => {
     const tiers = buildTools().map((tool) => tool.risk);
     const count = (risk: string): number => tiers.filter((tier) => tier === risk).length;
 
-    expect([count("read"), count("write"), count("destructive"), count("critical")]).toStrictEqual([31, 26, 6, 8]);
+    expect([count("read"), count("write"), count("destructive"), count("critical")]).toStrictEqual([33, 26, 6, 8]);
   });
 
   it("puts every operation in the toolset of its area", () => {
@@ -289,7 +293,7 @@ describe("OperationManifestSurface.build()", () => {
   it("starts the description of every read operation with Read-only.", () => {
     const readTools = buildTools().filter((tool) => tool.risk === "read");
 
-    expect(readTools).toHaveLength(31);
+    expect(readTools).toHaveLength(33);
     expect(readTools.filter((tool) => !tool.description.startsWith("Read-only. "))).toStrictEqual([]);
   });
 

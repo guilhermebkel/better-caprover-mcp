@@ -11,6 +11,9 @@ import type {
   CaproverLoadBalancer,
   CaproverNginxConfig,
   CaproverNetData,
+  CaproverNetDataAlert,
+  CaproverNetDataAlertStatus,
+  CaproverNetDataSeries,
   CaproverNginxPart,
   CaproverNode,
   CaproverNodeDisks,
@@ -408,6 +411,54 @@ export const NetDataResponseSchema: z.ZodType<CaproverNetData> = RawNetDataRespo
     };
   },
 );
+
+const NETDATA_ALERT_STATUSES: readonly CaproverNetDataAlertStatus[] = ["critical", "warning", "clear", "unknown"];
+const MILLISECONDS_PER_SECOND = 1000;
+
+const formatEpochSeconds = (seconds: number): string => new Date(seconds * MILLISECONDS_PER_SECOND).toISOString();
+
+const NetDataAlertStatusSchema: z.ZodType<CaproverNetDataAlertStatus> = z.string().transform(
+  (status): CaproverNetDataAlertStatus => NETDATA_ALERT_STATUSES.find((known) => known === status.toLowerCase()) ?? "unknown",
+);
+
+const NetDataAlertResponseSchema = z.object({
+  name: z.string(),
+  chart: z.string().default(""),
+  status: NetDataAlertStatusSchema,
+  info: z.string().default(""),
+  units: z.string().default(""),
+  value: z.number().nullish(),
+  last_status_change: z.number().optional(),
+});
+
+export const NetDataAlertsResponseSchema: z.ZodType<CaproverNetDataAlert[]> = z.object({
+  alarms: z.record(z.string(), NetDataAlertResponseSchema).default({}),
+}).transform((response) => Object.values(response.alarms).map((alert): CaproverNetDataAlert => ({
+  alertName: alert.name,
+  chartName: alert.chart,
+  status: alert.status,
+  description: alert.info,
+  units: alert.units,
+  ...(alert.value === null || alert.value === undefined ? {} : { value: alert.value }),
+  ...(alert.last_status_change === undefined ? {} : { changedAt: formatEpochSeconds(alert.last_status_change) }),
+})));
+
+const NetDataRowSchema = z.array(z.number().nullable());
+
+export const NetDataSeriesResponseSchema: z.ZodType<CaproverNetDataSeries> = z.object({
+  labels: z.array(z.string()),
+  data: z.array(NetDataRowSchema),
+}).transform((response): CaproverNetDataSeries => {
+  const [, ...dimensions] = response.labels;
+  const keptRows = response.data.filter(([, ...values]) => values.some((value) => value !== null));
+  const timestampsSec = keptRows.map(([time]) => time ?? 0);
+  const rows = keptRows.map(([, ...values]) => values);
+  const entries = dimensions.map((dimension, index) => [
+    dimension,
+    rows.map((values) => values[index] ?? 0),
+  ] as const);
+  return { dimensionToValues: Object.fromEntries(entries), timestampsSec };
+});
 
 export const GoAccessResponseSchema: z.ZodType<CaproverGoAccess> = z.object({
   isEnabled: z.boolean().default(false),

@@ -175,7 +175,7 @@ The mode decides which operations the client sees at all. Only the person can ch
 
 ## Operations
 
-The server exposes <!-- operations:count -->71<!-- /operations:count --> operations in ten toolsets. The tier and toolset of every one, and the SDK method behind it, are in [`docs/product/risk-tiers.md`](docs/product/risk-tiers.md). A changing call takes `dry_run`; a deleting or critical call returns a preview and a `confirmation_token` first, and asks the person through the client when the client supports it.
+The server exposes <!-- operations:count -->73<!-- /operations:count --> operations in ten toolsets. The tier and toolset of every one, and the SDK method behind it, are in [`docs/product/risk-tiers.md`](docs/product/risk-tiers.md). A changing call takes `dry_run`; a deleting or critical call returns a preview and a `confirmation_token` first, and asks the person through the client when the client supports it.
 
 | Toolset | Operations |
 | --- | --- |
@@ -187,7 +187,7 @@ The server exposes <!-- operations:count -->71<!-- /operations:count --> operati
 | `registries` | `list_registries` (never a password), `add_registry`, `update_registry`, `delete_registry`, `set_default_push_registry`; critical: `enable_self_hosted_registry`, `disable_self_hosted_registry` |
 | `cluster` | `list_nodes`, `get_load_balancer`; critical: `add_node` |
 | `maintenance` | `get_disk_usage`, `list_unused_images`, `get_disk_cleanup`, `set_disk_cleanup`, `get_nginx_config`; critical: `delete_images`, `set_nginx_config`, `update_caprover` |
-| `monitoring` | `get_net_data` (never a token), `set_net_data`, `get_go_access`, `set_go_access`, `list_go_access_reports` |
+| `monitoring` | `get_net_data` (never a token), `set_net_data`, `list_net_data_alerts`, `get_server_metrics`, `get_go_access`, `set_go_access`, `list_go_access_reports` |
 | `account` | `get_two_factor_status`, `get_pro_state`, `set_pro_api_key`, `list_pro_alerts`, `list_themes`, `get_current_theme`, `set_current_theme`, `save_theme`, `delete_theme`; critical: `set_password` |
 
 Some SDK methods are kept for later, each with its reason in `scripts/sdk-coverage.json`: `updateConfigAndSave` (the `code` surface), `setProConfigs`, `getGoAccessReport` and `createBackup`. `get_app_runtime` and `list_apps_runtime` need a CapRover version that has the runtime endpoint (1.15.5 has none).
@@ -297,7 +297,7 @@ pnpm check   # typecheck, lint, dead code, duplication, SDK drift, tests, build 
 
 `pnpm test:integration` runs the tests that need a real CapRover (CI starts one; locally, `scripts/start-caprover.sh` starts a throwaway CapRover in Docker with its default password and waits until it is ready; or set `CAPROVER_TEST_URL` and `CAPROVER_TEST_PASSWORD` to use your own), and needs `pnpm build` first. A second run reuses the CapRover that is installed, so it is fast. To remove it: `docker swarm leave --force` and `docker rm -f captain-install`. `pnpm sdk:drift` fails when the CapRover SDK has a method that is not classified in `scripts/sdk-coverage.json`.
 
-`pnpm smoke -- docker run -i --rm <image>` runs the same smoke test against an image. Read `AGENTS.md` first: it says what to read for each kind of task.
+`pnpm smoke -- docker run -i --rm <image>` runs the same smoke test against an image. Every push to a branch other than `main` also publishes its image as `ghcr.io/guilhermebkel/better-caprover-mcp:<branch>` (`docs/product/releasing.md`, "Branch images"). Read `AGENTS.md` first: it says what to read for each kind of task.
 
 ---
 
