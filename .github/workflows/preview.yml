@@ -89,7 +89,7 @@ jobs:
             echo "No open pull request for ${BRANCH}; no comment."
             exit 0
           fi
-          body=$(printf '%s\n**Branch image**\n\n- Image: `%s`\n- Try it on a CapRover: create an app, deploy this image to it (Deployment tab, "Deploy via ImageName"), then set `CAPROVER_URL`, `CAPROVER_PASSWORD`, `CAPROVER_MCP_TRANSPORT=http`, `CAPROVER_MCP_HTTP_HOST=0.0.0.0` and `CAPROVER_MCP_HTTP_TOKEN`, with container HTTP port `3100` (see `docs/product/remote-http.md`).\n- Or run it over HTTP on a port of your machine: `docker run -d --rm -p 127.0.0.1:3100:3100 -e CAPROVER_URL=<url> -e CAPROVER_PASSWORD=<password> -e CAPROVER_MCP_TRANSPORT=http -e CAPROVER_MCP_HTTP_HOST=0.0.0.0 -e CAPROVER_MCP_HTTP_TOKEN=<long random secret> %s`\n\nLast commit: `%s`. The image tag is removed when the branch is deleted.' \
+          body=$(printf '%s\n**Branch image**\n\n- Image: `%s`\n- Run it over HTTP on a port of your machine (set a long random token): `docker run -d --rm -p 127.0.0.1:3100:3100 -e CAPROVER_URL=<url> -e CAPROVER_PASSWORD=<password> -e CAPROVER_MCP_TRANSPORT=http -e CAPROVER_MCP_HTTP_HOST=0.0.0.0 -e CAPROVER_MCP_HTTP_TOKEN=<token> %s`\n\nLast commit: `%s`. The image tag is removed when the branch is deleted.' \
             "$marker" "$image" "$image" "$GITHUB_SHA")
           for pr in $prs; do
             existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${pr}/comments" --paginate \
