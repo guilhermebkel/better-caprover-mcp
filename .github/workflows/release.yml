@@ -1,7 +1,7 @@
 name: Release
 
 # Why: a release is started by hand on main, so the version number is chosen by a person and the tag, the package,
-# the image and the GitHub Release all come from one commit. Same shape as the scenec project (ADR 0012).
+# the image, the GitHub Release and the landing page (job `pages`) all come from one commit. Same shape as the scenec project (ADR 0012).
 on:
   workflow_dispatch:
     inputs:
@@ -138,11 +138,35 @@ jobs:
           else
             gh release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag
           fi
-      # Why: a push made with the workflow token does not start other workflows, so the landing page is published on purpose.
-      - name: Publish the landing page with the new version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --ref main
+
+  # Why: the landing page is published only by a release, from the tag, so the site always shows the version that was released. A push that changes only site/ is not published; the next release publishes it.
+  pages:
+    needs: release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      # Why: deploy-pages lists the artifacts right after the upload and sometimes sees none ("Found 0 artifact(s)"); a short wait lets the list catch up.
+      - run: sleep 10
+      - id: deployment
+        uses: actions/deploy-pages@v4
 
   image:
     needs: release
