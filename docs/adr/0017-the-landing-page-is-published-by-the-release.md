@@ -9,6 +9,6 @@ The landing page in `site/` was published by its own workflow, `pages.yml`, on e
 
 ## Consequences
 
-- A push that changes only `site/` is not published. The next release publishes it, and `bump: none` is enough when no version should change.
+- A push that changes only `site/` is not published. The next release (`patch`, `minor` or `major`) publishes it; `none` publishes the page as the existing tag has it.
 - The landing page is published from the tag, not from `main`, so what the site shows is the release commit.
 - A failed release skips the page with the rest; running it again with `none` publishes the page.
