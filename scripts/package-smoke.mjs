@@ -134,7 +134,8 @@ const hasInitializeReply = (text) => {
 const runServer = (command) => {
   return new Promise((resolve, reject) => {
     const [program, ...args] = command;
-    const child = spawn(program, args, { stdio: ["pipe", "pipe", "inherit"] });
+    // Why: on Windows, npx is a .cmd shim, which only a shell can start.
+    const child = spawn(program, args, { stdio: ["pipe", "pipe", "inherit"], shell: process.platform === "win32" });
     let stdout = "";
     const timer = setTimeout(() => {
       stopChildProcessTree(child);
@@ -205,6 +206,7 @@ export const runHttpSmoke = async (command) => {
     env: childEnv,
     stdio: "inherit",
     detached: process.platform !== "win32",
+    shell: process.platform === "win32",
   });
   const baseUrl = `http://127.0.0.1:${HTTP_PORT}`;
   try {
