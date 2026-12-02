@@ -20,7 +20,7 @@ Folders are created when the first file needs them.
 - `src/Testing/`: test doubles and fixtures; only tests import it.
 - `src/types/`: ambient declarations (`*.d.ts`).
 - `scripts/`: the harness (lint, checks, package smoke test, SDK drift check) and the integration tests.
-- `site/`: the GitHub Pages landing page, served at `better-caprover-mcp.guilherr.me`. `.github/workflows/pages.yml` publishes it on every push to `main` that touches it. Not part of the npm package.
+- `site/`: the GitHub Pages landing page, served at `better-caprover-mcp.guilherr.me`. The `pages` job of `.github/workflows/release.yml` publishes it from the release tag; a push that touches only `site/` is not published until the next release (ADR 0017). Not part of the npm package.
 - `design/`: the brand kit (logo, web icons, deck, guidelines); see `design/README.md`. Not part of the npm package.
 - Tests sit next to the file they test (`*.test.ts`, `*.test.mjs`).
 
