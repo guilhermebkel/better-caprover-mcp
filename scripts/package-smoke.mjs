@@ -9,6 +9,7 @@ const FIRST_USER_ARG = 2;
 const INITIALIZE_ID = 1;
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_NAME = "better-caprover-mcp";
+const IS_WINDOWS = process.platform === "win32";
 const DEFAULT_COMMAND = ["node", "dist/main.js"];
 const MAX_SHOWN_CHARS = 80;
 const HTTP_SMOKE_TOKEN = "smoke-http-token-12345678";
@@ -112,7 +113,7 @@ const stopChildProcessTree = (child) => {
     child.kill();
     return;
   }
-  if (process.platform === "win32") {
+  if (IS_WINDOWS) {
     spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
     return;
   }
@@ -135,7 +136,7 @@ const runServer = (command) => {
   return new Promise((resolve, reject) => {
     const [program, ...args] = command;
     // Why: on Windows, npx is a .cmd shim, which only a shell can start.
-    const child = spawn(program, args, { stdio: ["pipe", "pipe", "inherit"], shell: process.platform === "win32" });
+    const child = spawn(program, args, { stdio: ["pipe", "pipe", "inherit"], shell: IS_WINDOWS });
     let stdout = "";
     const timer = setTimeout(() => {
       stopChildProcessTree(child);
@@ -205,8 +206,8 @@ export const runHttpSmoke = async (command) => {
   const child = spawn(program, httpArgs, {
     env: childEnv,
     stdio: "inherit",
-    detached: process.platform !== "win32",
-    shell: process.platform === "win32",
+    detached: !IS_WINDOWS,
+    shell: IS_WINDOWS,
   });
   const baseUrl = `http://127.0.0.1:${HTTP_PORT}`;
   try {
