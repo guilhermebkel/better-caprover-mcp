@@ -20,7 +20,7 @@ Folders are created when the first file needs them.
 - `src/Testing/`: test doubles and fixtures; only tests import it.
 - `src/types/`: ambient declarations (`*.d.ts`).
 - `scripts/`: the harness (lint, checks, package smoke test, SDK drift check) and the integration tests.
-- `site/`: the GitHub Pages landing page, served at `better-caprover-mcp.guilherr.me`. The `pages` job of `.github/workflows/release.yml` publishes it from the release tag; a push that touches only `site/` is not published until the next release (ADR 0017). Not part of the npm package.
+- `site/`: the GitHub Pages landing page, served at `better-caprover-mcp.guilherr.me`. The `pages` job of `.github/workflows/release.yml` publishes it from the release tag; a push that touches only `site/` is not published until the next release (ADR 0017). `site/fonts/` holds the self-hosted fonts and their OFL licences. The checks of `site/` are `scripts/check-seo.mjs`, `scripts/check-landmarks.mjs`, `scripts/check-budgets.mjs` and `scripts/perf.mjs` (`docs/seo-standards.md`). Not part of the npm package.
 - `design/`: the brand kit (logo, web icons, deck, guidelines); see `design/README.md`. Not part of the npm package.
 - Tests sit next to the file they test (`*.test.ts`, `*.test.mjs`).
 
@@ -34,6 +34,10 @@ Folders are created when the first file needs them.
     pnpm check:licenses # every package the bundle reads has an allowed license
     pnpm sdk:drift     # fails when a CapRover SDK method is not classified in scripts/sdk-coverage.json
     pnpm check:operation-docs # fails when README.md, AGENTS.md, site/index.html or site/llms.txt state a number or name of operations that src/Operations does not have
+    pnpm check:seo    # the landing page: head, JSON-LD, robots.txt, sitemap.xml, llms.txt, 404 (docs/seo-standards.md); reads site/ only
+    pnpm check:landmarks # the landing page: skip link, one main, header and footer, labelled sections, alt text
+    pnpm check:budgets # gzip size of the landing page's HTML, CSS, JS and images, and the font rules
+    pnpm perf         # Lighthouse on / (mobile and desktop, median of 3) on site/ served at port 3114; needs Chrome: CHROME_PATH, or pnpm exec playwright install chromium
     pnpm test:changed  # tests related to files changed against origin/main
     pnpm typecheck
     pnpm lint          # Oxlint and a minimal ESLint, in parallel
@@ -42,7 +46,7 @@ Folders are created when the first file needs them.
     pnpm build         # bundles src/main.ts into dist/main.js
     pnpm smoke         # starts the built server and checks the initialize reply; `pnpm smoke -- <command>` checks another way to run it (npx, docker run -i)
     pnpm check:changed # only what the branch changed against origin/main (what the agent runs before a commit)
-    pnpm check         # everything: typecheck, lint, quality, SDK drift, test, build, pack, licenses and smoke (CI runs it, split in parallel jobs)
+    pnpm check         # everything: typecheck, lint, quality, SDK drift, landing page checks and perf, test, build, pack, licenses and smoke (CI runs it, split in parallel jobs)
 
 ## How to act on a task
 
@@ -65,6 +69,7 @@ Read the doc for the situation; run the command when there is one. The index doe
 | Packaging (npx, Docker) | `Dockerfile`, `scripts/package-smoke.mjs` | `pnpm build`, `pnpm smoke` |
 | Releasing | `docs/product/releasing.md` | — |
 | Writing or moving docs under `docs/` | `docs/docs-standards.md` | — |
+| Landing page, metadata, SEO/GEO, performance | `docs/seo-standards.md`, `docs/adr/0018-landing-page-checks-budgets-and-self-hosted-fonts.md` | `pnpm check:seo`, `pnpm check:landmarks`, `pnpm check:budgets`, `pnpm perf` |
 | Changing the harness | `docs/harness-standards.md` | `pnpm check:changed` |
 
 ## Rules
@@ -80,4 +85,6 @@ Read the doc for the situation; run the command when there is one. The index doe
 - Nothing in `src/` runs a command on the host: no `child_process`. The only network exit is the configured `CAPROVER_URL`; in HTTP mode the server also listens on `CAPROVER_MCP_HTTP_HOST`.
 - Each vendor SDK is imported in one place (`docs/code-standards.md`, "Architecture").
 - The server starts in `readonly` mode; a mode is never raised by default.
+- `site/index.html`, `site/llms.txt`, the JSON-LD in `site/index.html` and the README describe the same product: change one, change the others in the same PR.
+- The landing page's budgets and Lighthouse thresholds change only with a line in ADR 0018; a threshold is never lowered to pass a change.
 - When behavior or vocabulary changes, update `GLOSSARY.md`, the docs or an ADR in the same PR.

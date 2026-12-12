@@ -292,7 +292,7 @@ Needs the Node version in `.nvmrc` and pnpm.
 ```bash
 nvm use
 pnpm install
-pnpm check   # typecheck, lint, dead code, duplication, SDK drift, tests, build and a smoke run of the bundle
+pnpm check   # typecheck, lint, dead code, duplication, SDK drift, landing page checks (SEO, landmarks, budgets, Lighthouse), tests, build and a smoke run of the bundle
 ```
 
 `pnpm test:integration` runs the tests that need a real CapRover (CI starts one; locally, `scripts/start-caprover.sh` starts a throwaway CapRover in Docker with its default password and waits until it is ready; or set `CAPROVER_TEST_URL` and `CAPROVER_TEST_PASSWORD` to use your own), and needs `pnpm build` first. A second run reuses the CapRover that is installed, so it is fast. To remove it: `docker swarm leave --force` and `docker rm -f captain-install`. `pnpm sdk:drift` fails when the CapRover SDK has a method that is not classified in `scripts/sdk-coverage.json`.
