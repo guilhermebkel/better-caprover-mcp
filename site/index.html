@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script async src="https://static.guilherr.me/js/gbkel.js"></script>
 <title>better-caprover-mcp: CapRover for your agent, read-only first</title>
-<meta name="description" content="Unofficial MCP server for CapRover. Read-only by default, with dry-run previews, single-use delete tokens and secrets never returned. For any AI client (such as Claude, Cursor, Codex, and others).">
+<meta name="description" content="Unofficial MCP server for CapRover. Read-only by default, with dry-run previews, single-use delete tokens and secrets never returned. Works with any AI client.">
 <link rel="canonical" href="https://better-caprover-mcp.guilherr.me/">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="theme-color" content="#0c0e11">
+<meta name="theme-color" content="#0A0C10">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="better-caprover-mcp">
 <meta property="og:url" content="https://better-caprover-mcp.guilherr.me/">
@@ -18,6 +18,10 @@
 <meta property="og:image:alt" content="better-caprover-mcp: CapRover for your agent, read-only first, with a mode switch from readonly to admin">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="better-caprover-mcp: CapRover for your agent, read-only first">
+<meta name="twitter:description" content="The limits live in code, not in the prompt. An unofficial MCP server for CapRover with modes, previews and confirmation tokens.">
+<meta name="twitter:image" content="https://better-caprover-mcp.guilherr.me/og.png">
+<meta name="twitter:image:alt" content="better-caprover-mcp: CapRover for your agent, read-only first, with a mode switch from readonly to admin">
 <meta property="og:title" content="better-caprover-mcp: CapRover for your agent, read-only first">
 <meta property="og:description" content="The limits live in code, not in the prompt. An unofficial MCP server for CapRover with modes, previews and confirmation tokens.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20256%20256%22%20width=%22256%22%20height=%22256%22%3E%3Ctitle%3Ebetter-caprover-mcp%3C/title%3E%3Cg%20transform=%22translate(-41.09%20-41.09)%20scale(1.321)%22%3E%3Cg%20id=%22icone%22%3E%3Cpath%20d=%22M117.61%2038Q128%2032%20138.39%2038L200.75%2074Q211.14%2080%20211.14%2092V164Q211.14%20176%20200.75%20182L138.39%20218Q128%20224%20117.61%20218L55.25%20182Q44.86%20176%2044.86%20164V92Q44.86%2080%2055.25%2074ZM74.86%20118.64V154.68Q74.86%20158.68%2078.32%20160.68L124.54%20187.36Q126.27%20188.36%20127.13%20187.86Q128%20187.36%20128%20185.36V149.32Q128%20145.32%20124.54%20143.32L78.32%20116.64Q76.59%20115.64%2075.73%20116.14Q74.86%20116.64%2074.86%20118.64ZM93.32%2090.66%20139.54%20117.34Q143%20119.34%20146.46%20117.34L177.68%2099.32Q179.41%2098.32%20179.41%2097.32Q179.41%2096.32%20177.68%2095.32L131.46%2068.64Q128%2066.64%20124.54%2068.64L93.32%2086.66Q91.59%2087.66%2091.59%2088.66Q91.59%2089.66%2093.32%2090.66Z%22%20fill=%22%23EF5C24%22%20fill-rule=%22evenodd%22/%3E%3Cpath%20d=%22M128%20132Q128%20128%20131.46%20126L208.54%2081.5Q211.14%2086%20211.14%2092V164Q211.14%20176%20200.75%20182L138.39%20218L138.38%20218.01Q133.19%20221%20128%20221Z%22%20fill=%22%23F4E40C%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
@@ -25,9 +29,7 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/geist-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 
 <script type="application/ld+json">
 {
@@ -40,12 +42,12 @@
    "name": "better-caprover-mcp",
    "inLanguage": "en",
    "publisher": {
-    "@id": "https://better-caprover-mcp.guilherr.me/#autor"
+    "@id": "https://better-caprover-mcp.guilherr.me/#author"
    }
   },
   {
    "@type": "Person",
-   "@id": "https://better-caprover-mcp.guilherr.me/#autor",
+   "@id": "https://better-caprover-mcp.guilherr.me/#author",
    "name": "Guilherme Mota",
    "url": "https://github.com/guilhermebkel",
    "sameAs": [
@@ -71,12 +73,12 @@
     "priceCurrency": "USD"
    },
    "author": {
-    "@id": "https://better-caprover-mcp.guilherr.me/#autor"
+    "@id": "https://better-caprover-mcp.guilherr.me/#author"
    }
   },
   {
    "@type": "WebPage",
-   "@id": "https://better-caprover-mcp.guilherr.me/#pagina",
+   "@id": "https://better-caprover-mcp.guilherr.me/#webpage",
    "url": "https://better-caprover-mcp.guilherr.me/",
    "name": "better-caprover-mcp: CapRover for your agent, read-only first",
    "isPartOf": {
@@ -145,6 +147,13 @@
 }
 </script>
 <style>
+@font-face{font-family:'Geist';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/geist-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/geist-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/geist-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/geist-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist Mono';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/geist-mono-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+.skip-link { position: absolute; left: var(--s-4); top: var(--s-4); z-index: 100; transform: translateY(-200%); padding: var(--s-2) var(--s-4); border-radius: var(--r-md); background: var(--accent); color: var(--accent-contrast); text-decoration: none; font-size: var(--fs-sm); font-weight: 500; }
+.skip-link:focus { transform: none; }
 /* =========================================================
    TOKENS
    ========================================================= */
@@ -517,6 +526,7 @@ details .ans a { color: var(--text); }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#top">Skip to content</a>
 
 <!-- Ícones: Lucide, traço 1.75, uma biblioteca só (sprite inline) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -565,10 +575,10 @@ details .ans a { color: var(--text); }
 <main id="top">
 
 <!-- 1. HERO -->
-<section class="hero">
+<section class="hero" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div>
-      <h1><span class="l"><span class="w" style="--i:0">Let</span> <span class="w" style="--i:1">your</span> <span class="w" style="--i:2">agents</span> <span class="w" style="--i:3">manage</span> <span class="w" style="--i:4">CapRover,</span></span><span class="l dim"><span class="w" style="--i:5">read-only</span> <span class="w" style="--i:6">first.</span></span></h1>
+      <h1 id="hero-title"><span class="l"><span class="w" style="--i:0">Let</span> <span class="w" style="--i:1">your</span> <span class="w" style="--i:2">agents</span> <span class="w" style="--i:3">manage</span> <span class="w" style="--i:4">CapRover,</span></span><span class="l dim"><span class="w" style="--i:5">read-only</span> <span class="w" style="--i:6">first.</span></span></h1>
       <p class="hero__sub">better-caprover-mcp is an unofficial MCP server that lets any AI (such as Claude, Cursor, Codex, and others) deploy and manage apps on a self-hosted CapRover. It starts read-only: write tools aren't registered until you raise the mode, and deletes need a single-use token.</p>
       <div class="hero__actions" id="hero-cta">
         <button class="btn btn-primary" data-copy-from="#p-claude" type="button"><svg class="ico"><use href="#i-copy"/></svg><span class="lbl">Copy install command</span></button>
@@ -616,10 +626,10 @@ details .ans a { color: var(--text); }
 </section>
 
 <!-- 2. GUARDRAILS -->
-<section id="guardrails">
+<section id="guardrails" aria-labelledby="guardrails-title">
   <div class="container">
     <div data-reveal>
-      <h2 class="h2">Guardrails in code,<br><span class="dim">not in the prompt.</span></h2>
+      <h2 class="h2" id="guardrails-title">Guardrails in code,<br><span class="dim">not in the prompt.</span></h2>
       <p class="lede">A CapRover password is full access. Asking the model to be careful is a hope. Here the server enforces it before anything reaches CapRover.</p>
     </div>
     <div class="rows">
@@ -648,10 +658,10 @@ details .ans a { color: var(--text); }
 </section>
 
 <!-- 3. TRANSCRIPT -->
-<section id="confirm">
+<section id="confirm" aria-labelledby="confirm-title">
   <div class="container split">
     <div data-reveal>
-      <h2 class="h2">Deleting takes two calls <span class="dim">and a yes.</span></h2>
+      <h2 class="h2" id="confirm-title">Deleting takes two calls <span class="dim">and a yes.</span></h2>
       <p class="lede">The first delete_app call deletes nothing. The agent has to bring you the preview, get your answer, and call again with the token.</p>
       <ul class="facts">
         <li><svg class="ico"><use href="#i-check"/></svg><span><b>Single use.</b> A spent token can't be replayed.</span></li>
@@ -697,10 +707,10 @@ details .ans a { color: var(--text); }
 </section>
 
 <!-- 4. TOOLS -->
-<section id="tools">
+<section id="tools" aria-labelledby="tools-title">
   <div class="container">
     <div data-reveal>
-      <h2 class="h2"><!-- operations:count -->73<!-- /operations:count --> operations, <span class="dim">and no “send any request”.</span></h2>
+      <h2 class="h2" id="tools-title"><!-- operations:count -->73<!-- /operations:count --> operations, <span class="dim">and no “send any request”.</span></h2>
       <p class="lede">There is no raw-request tool, on purpose. Every CapRover action is its own operation with its own schema and risk level, grouped in ten toolsets you can switch on.</p>
     </div>
 
@@ -730,10 +740,10 @@ details .ans a { color: var(--text); }
 </section>
 
 <!-- 5. INSTALL -->
-<section id="install">
+<section id="install" aria-labelledby="install-title">
   <div class="container">
     <div data-reveal>
-      <h2 class="h2">One command, <span class="dim">then ask.</span></h2>
+      <h2 class="h2" id="install-title">One command, <span class="dim">then ask.</span></h2>
       <p class="lede">Start in readonly. Ask which apps run a latest tag. Raise the mode when you need writes.</p>
     </div>
 
@@ -816,10 +826,10 @@ npx -y better-caprover-mcp init</pre>
 </section>
 
 <!-- 6. UNDER THE HOOD -->
-<section id="inside">
+<section id="inside" aria-labelledby="inside-title">
   <div class="container">
     <div data-reveal>
-      <h2 class="h2">Every call takes the same road. <span class="dim">Nothing skips a step.</span></h2>
+      <h2 class="h2" id="inside-title">Every call takes the same road. <span class="dim">Nothing skips a step.</span></h2>
     </div>
     <ol class="pipe" id="pipe" style="list-style:none;padding:0">
       <li class="step"><span class="step__dot">01</span><h3>Mode</h3><p>Is this operation registered in the current mode?</p></li>
@@ -844,10 +854,10 @@ npx -y better-caprover-mcp init</pre>
 </section>
 
 <!-- 7. FAQ -->
-<section id="faq">
+<section id="faq" aria-labelledby="faq-title">
   <div class="container faq">
     <div class="faq__head" data-reveal>
-      <h2 class="h2">Questions <span class="dim">worth asking first.</span></h2>
+      <h2 class="h2" id="faq-title">Questions <span class="dim">worth asking first.</span></h2>
     </div>
     <div>
       <details name="faq" open>
@@ -879,9 +889,9 @@ npx -y better-caprover-mcp init</pre>
 </section>
 
 <!-- 8. CTA -->
-<section class="cta" id="start">
+<section class="cta" id="start" aria-labelledby="start-title">
   <div class="container cta__grid">
-    <h2>Start<br>read-only.</h2>
+    <h2 id="start-title">Start<br>read-only.</h2>
     <div>
       <p>Raise the mode when you trust it. The install is one command.</p>
       <div class="cta__actions">
@@ -913,7 +923,7 @@ npx -y better-caprover-mcp init</pre>
           <li><a href="#faq">FAQ</a></li>
         </ul></div>
         <div><h3>Also by the author</h3><ul>
-          <li><a href="http://harnessledger.guilherr.me/" target="_blank" rel="noopener">harnessledger</a></li>
+          <li><a href="https://harnessledger.guilherr.me/" target="_blank" rel="noopener">harnessledger</a></li>
           <li><a href="https://scenec.guilherr.me/" target="_blank" rel="noopener">scenec</a></li>
         </ul></div>
       </div>

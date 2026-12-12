@@ -6,6 +6,7 @@ Limits are enforced in code, not in the prompt: modes (readonly, operate, admin)
 
 ## Docs
 
+- [Landing page](https://better-caprover-mcp.guilherr.me/): what the server does, its guardrails, the tools and the install steps
 - [GitHub repository and README](https://github.com/guilhermebkel/better-caprover-mcp): install, configuration, tools, architecture
 - [npm package](https://www.npmjs.com/package/better-caprover-mcp): npx -y better-caprover-mcp
 

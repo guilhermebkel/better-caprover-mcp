@@ -134,7 +134,7 @@ const checkNames = (spec, text, operations) => {
 };
 
 const checkToolsets = (spec, text, toolsets) => {
-  const section = readSection(text, /<section id="tools">/, /<\/section>/);
+  const section = readSection(text, /<section id="tools"[^>]*>/, /<\/section>/);
   const matches = section === null ? [] : [...section.text.matchAll(TOOLSET_IN_SECTION)];
   if (matches.length === 0) {
     return [`${spec.path} has no list of toolsets in the tools section to read.`];

@@ -90,3 +90,11 @@ _Avoid_: preview, simulate
 **Confirmation**:
 The step before a destructive operation runs: first call returns what would be lost and a code tied to that preview; the second call carries `user_confirmed` and the code. Asking the person directly through the client (elicitation) is *planned*.
 _Avoid_: approval, ack
+
+**GEO**:
+Generative engine optimization: making the landing page easy for AI assistants to read and cite, with the text in the HTML, a `llms.txt` file and JSON-LD that matches the visible text. It is checked by `pnpm check:seo` and described in `docs/seo-standards.md`.
+_Avoid_: AEO (the same work under another name)
+
+**Performance budget**:
+A limit that a script checks on the landing page: the gzipped size of a group of files (`pnpm check:budgets`), or a Lighthouse score or timing (`pnpm perf`). Each limit and its reason are in `docs/adr/0018-landing-page-checks-budgets-and-self-hosted-fonts.md`.
+_Avoid_: target, goal
